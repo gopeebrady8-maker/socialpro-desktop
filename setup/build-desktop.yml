@@ -1,0 +1,101 @@
+# Builds the SocialPro installers for macOS (.dmg, Intel + Apple Silicon) and Windows (.exe + .msi) on GitHub's computers.
+# Run it from GitHub → Actions → "Build SocialPro desktop" → Run workflow, and type the new version (e.g. 0.1.1).
+# The installers land in a DRAFT release under GitHub → Releases. Publish that release to make the apps update themselves.
+#
+# Secrets (GitHub → Settings → Secrets and variables → Actions):
+#   Needed now:  TAURI_SIGNING_PRIVATE_KEY   (the update key)
+#   Optional:    VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY   (without them the app is built in demo mode)
+#   Later, for a Mac app without warnings (Apple Developer account): see the commented lines in the macOS step.
+name: Build SocialPro desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number for this release (e.g. 0.1.1). Must be higher than the last one.'
+        required: true
+        default: '0.1.1'
+
+permissions:
+  contents: write
+
+jobs:
+  # Creates ONE draft release first, so the Mac and Windows builds both upload into it.
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.rel.outputs.id }}
+    steps:
+      - name: Create draft release
+        id: rel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Version must look like 0.1.1"; exit 1; fi
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"v$V\") | .id" | head -n1)
+          if [ -z "$ID" ]; then
+            gh release create "v$V" -R "$GITHUB_REPOSITORY" --draft --title "SocialPro $V" --notes "SocialPro $V" --target "$GITHUB_SHA"
+            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"v$V\") | .id" | head -n1)
+          else
+            echo "Release v$V already exists, reusing it."
+          fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: windows-latest
+            args: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Set version
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version }}"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          node -e "const f='src-tauri/tauri.conf.json',fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.version='$V';fs.writeFileSync(f,JSON.stringify(c,null,2))"
+          sed -i.bak "0,/^version = \".*\"/s//version = \"$V\"/" src-tauri/Cargo.toml && rm src-tauri/Cargo.toml.bak
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build and upload
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Uncomment these 6 lines once you have an Apple Developer account and have added the secrets.
+          # Leave them out until then: empty values make the Mac build try to sign and fail.
+          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}
+          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          releaseId: ${{ needs.draft.outputs.id }}
+          includeUpdaterJson: true
+          args: ${{ matrix.args }}

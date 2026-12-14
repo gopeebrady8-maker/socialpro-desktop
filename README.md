@@ -149,14 +149,14 @@ npm run app:build
 Output: `src-tauri\target\release\bundle\nsis\SocialPro_0.1.0_x64-setup.exe` and `...\msi\SocialPro_0.1.0_x64_en-US.msi`
 
 ### Releases and auto-update (recommended)
-1. `npm run tauri signer generate -- -w ~/.tauri/socialpro.key` → paste the **public** key into `src-tauri/tauri.conf.json`
-   → `plugins.updater.pubkey`, and set the `endpoints` URL to your GitHub repo.
-2. Move `setup/release.yml` to `.github/workflows/release.yml` (`mkdir -p .github/workflows && mv setup/release.yml .github/workflows/`).
-   Push this folder to a private GitHub repo. Add repo secrets: `TAURI_SIGNING_PRIVATE_KEY` (file contents),
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-   Optional for no Mac warning: the `APPLE_*` secrets (needs an Apple Developer account, USD 99/year).
-3. `git tag v0.1.0 && git push --tags` → GitHub builds the Mac .dmg and Windows .exe/.msi and drafts a release.
-   Publish the release and every installed copy updates itself on next launch.
+Same setup as Holdbay and LeadNest:
+1. GitHub → **socialpro-desktop → Actions → Build SocialPro desktop → Run workflow**, type the new version (e.g. `0.1.2`), **Run workflow**.
+2. About 15–20 minutes later, GitHub → **Releases** has a draft with the Mac `.dmg` and the Windows `.exe` / `.msi`.
+3. **Edit → Publish release.** Installed copies of SocialPro update themselves on their next launch.
+
+Secrets: `TAURI_SIGNING_PRIVATE_KEY` (the update key, already added). Optional: `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` (without them the app is built in demo mode). The Apple signing lines are commented out
+in `.github/workflows/build-desktop.yml` until you have an Apple Developer account.
 
 Without Apple notarisation, Mac users right-click → Open the first time. Without a Windows code-signing certificate,
 Windows shows "More info → Run anyway".

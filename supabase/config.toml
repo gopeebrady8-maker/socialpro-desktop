@@ -1,0 +1,23 @@
+# Minimal Supabase CLI config. `supabase link --project-ref <ref>` fills in the rest.
+project_id = "socialpro"
+
+[auth]
+site_url = "socialpro://auth-callback"
+additional_redirect_urls = ["socialpro://auth-callback", "http://localhost:1420"]
+
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_CLIENT_ID)"
+secret = "env(GOOGLE_CLIENT_SECRET)"
+
+# These two are called by outside services (social platforms, payment providers),
+# so they can't carry a user's login token. They verify requests themselves.
+[functions.social-callback]
+verify_jwt = false
+
+[functions.billing-webhook]
+verify_jwt = false
+
+# Called by the scheduled job (with x-cron-secret) as well as the app; it checks both itself.
+[functions.social-sync]
+verify_jwt = false

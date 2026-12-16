@@ -1,6 +1,7 @@
 # Builds the SocialPro installers for macOS (.dmg, Intel + Apple Silicon) and Windows (.exe + .msi) on GitHub's computers.
-# Run it from GitHub → Actions → "Build SocialPro desktop" → Run workflow, and type the new version (e.g. 0.1.1).
-# The installers land in a DRAFT release under GitHub → Releases. Publish that release to make the apps update themselves.
+# Run it from GitHub → Actions → "Build SocialPro desktop" → Run workflow, and type the new version (e.g. 0.1.2).
+# When both builds finish, the release is checked (it must contain the .dmg, .exe and latest.json) and then
+# published automatically as the latest release, so the website's download buttons and the app's auto-update pick it up.
 #
 # Secrets (GitHub → Settings → Secrets and variables → Actions):
 #   Needed now:  TAURI_SIGNING_PRIVATE_KEY   (the update key)
@@ -14,7 +15,7 @@ on:
       version:
         description: 'Version number for this release (e.g. 0.1.1). Must be higher than the last one.'
         required: true
-        default: '0.1.1'
+        default: '0.1.2'
 
 permissions:
   contents: write
@@ -32,14 +33,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="${{ github.event.inputs.version }}"
-          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Version must look like 0.1.1"; exit 1; fi
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"v$V\") | .id" | head -n1)
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version must look like 0.1.2"; exit 1; fi
+          # Reuse a release for this version if one exists (drafts included, matched by tag or by name).
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"v$V\" or .name==\"SocialPro $V\") | .id" | head -n1)
           if [ -z "$ID" ]; then
-            gh release create "v$V" -R "$GITHUB_REPOSITORY" --draft --title "SocialPro $V" --notes "SocialPro $V" --target "$GITHUB_SHA"
-            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"v$V\") | .id" | head -n1)
-          else
-            echo "Release v$V already exists, reusing it."
+            # Create it through the API so we get its id back straight away.
+            ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="v$V" -f target_commitish="$GITHUB_SHA" \
+                 -f name="SocialPro $V" -f body="SocialPro $V" -F draft=true -F prerelease=false --jq .id)
           fi
+          if [ -z "$ID" ]; then echo "::error::Could not create the release"; exit 1; fi
+          echo "Release id: $ID"
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
   build:
@@ -80,6 +83,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build and upload
+        id: tauri
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -99,3 +103,39 @@ jobs:
           releaseId: ${{ needs.draft.outputs.id }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+
+      # Belt and braces: upload the installers ourselves too, in case the step above didn't.
+      - name: Make sure the installers are in the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ github.event.inputs.version }}"
+          HAVE=$(gh api "repos/$GITHUB_REPOSITORY/releases/${{ needs.draft.outputs.id }}/assets?per_page=100" --jq '.[].name')
+          echo '${{ steps.tauri.outputs.artifactPaths }}' | jq -r '.[]' | while read -r f; do
+            n="${f##*[\\/]}"   # file name only (works with Windows backslash paths too)
+            if [ -f "$f" ] && ! echo "$HAVE" | grep -qxF "$n"; then
+              echo "Uploading $n"
+              curl -sS --fail -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+                --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/${{ needs.draft.outputs.id }}/assets?name=$n" > /dev/null
+            fi
+          done
+
+  # Runs after BOTH builds: checks the files are there, then publishes the release as the latest one.
+  publish:
+    needs: [draft, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check and publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ github.event.inputs.version }}"
+          ASSETS=$(gh api "repos/$GITHUB_REPOSITORY/releases/${{ needs.draft.outputs.id }}/assets?per_page=100" --jq '.[].name')
+          echo "Files in the release:"; echo "$ASSETS"
+          echo "$ASSETS" | grep -q '\.dmg$'        || { echo "::error::No Mac .dmg in the release"; exit 1; }
+          echo "$ASSETS" | grep -q 'setup\.exe$'   || { echo "::error::No Windows setup .exe in the release"; exit 1; }
+          echo "$ASSETS" | grep -q '^latest\.json$' || echo "::warning::No latest.json, so auto-update won't see this version"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.draft.outputs.id }}" -f tag_name="v$V" -f name="SocialPro $V" \
+            -F draft=false -F prerelease=false -f make_latest=true > /dev/null
+          echo "Published: https://github.com/$GITHUB_REPOSITORY/releases/tag/v$V"

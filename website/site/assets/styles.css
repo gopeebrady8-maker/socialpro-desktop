@@ -163,7 +163,11 @@ details p{color:var(--muted);margin:12px 0 0}
 .cta .h2{font-size:clamp(52px,8vw,128px)}
 .cta .ctas{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:34px}
 footer{border-top:1px solid var(--line);padding:36px 0 48px}
-footer .row{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+footer .row{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:center}
+footer .row>.brand{justify-self:start}
+footer .copy{justify-self:center;font-size:13px;color:var(--muted)}
+footer .credit{justify-self:end}
+@media (max-width:600px){footer .row{grid-template-columns:1fr;justify-items:center;text-align:center}footer .row>*{justify-self:center!important}}
 footer nav{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
 footer nav a{text-decoration:none;color:var(--muted)}footer nav a:hover{color:var(--ink)}
 .credit{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);text-decoration:none}

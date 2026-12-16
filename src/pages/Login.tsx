@@ -66,7 +66,7 @@ export default function Login() {
 
   return (
     <div className="relative flex h-full overflow-hidden bg-paper text-ink" data-tauri-drag-region>
-      <div aria-hidden className="absolute left-1/2 top-[15%] h-[520px] w-[520px] animate-[pulse_10s_ease-in-out_infinite] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFC2CC,#D2042D_45%,transparent_72%)] blur-[10px]" />
+      <div aria-hidden className="absolute left-1/2 top-[15%] h-[520px] w-[520px] animate-[pulse_10s_ease-in-out_infinite] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFC2CC,#E11D48_45%,transparent_72%)] blur-[10px]" />
       <div aria-hidden className="absolute bottom-[-60px] right-[8%] h-[300px] w-[300px] rounded-full bg-[radial-gradient(circle,rgba(15,16,18,.5),transparent_70%)] blur-[14px]" />
 
       <div className="relative z-[1] flex flex-1 flex-col justify-between p-16" data-tauri-drag-region>
@@ -76,10 +76,10 @@ export default function Login() {
         </div>
         <div>
           <h1 className="font-display text-[clamp(56px,7vw,92px)] font-extrabold leading-[.9] tracking-[-0.05em]">Plan less.<br />Post <span className="font-serif font-normal italic tracking-[-0.02em] text-cherry-ink">(more).</span></h1>
-          <p className="mt-6 max-w-[420px] text-[17px] leading-relaxed text-muted">Ideas, captions, a weekly calendar and results for every brand you run. Made for South African small businesses.</p>
+          <p className="mt-6 max-w-[420px] text-[17px] leading-relaxed text-muted">Ideas, captions, a weekly calendar and results for every brand you run. Made for small businesses everywhere.</p>
         </div>
         <div className="flex items-center justify-between gap-4 text-[13px] text-muted">
-          <span>POPIA-friendly · Your data stays yours</span>
+          <span>Privacy-first · Your data stays yours</span>
           <DesignedBy tone="light" />
         </div>
       </div>
@@ -113,7 +113,7 @@ export default function Login() {
             )}
             {err && <div role="alert" className="rounded-xl bg-amber/20 px-3 py-2 text-sm text-ink">{err}</div>}
             <button type="submit" disabled={phase !== 'idle'}
-              className={cx('mx-auto mt-2 flex h-[52px] items-center justify-center rounded-full font-semibold text-white shadow-[0_12px_26px_rgba(210,4,45,.28)] transition-all duration-300', phase === 'idle' ? 'w-full bg-cherry' : 'w-[52px]', phase === 'done' ? 'bg-[#1E7A3C]' : 'bg-cherry')}>
+              className={cx('mx-auto mt-2 flex h-[52px] items-center justify-center rounded-full font-semibold text-white shadow-[0_12px_26px_rgba(225,29,72,.28)] transition-all duration-300', phase === 'idle' ? 'w-full bg-cherry' : 'w-[52px]', phase === 'done' ? 'bg-[#1E7A3C]' : 'bg-cherry')}>
               {phase === 'idle' && (mode === 'in' ? 'Sign in' : 'Create account')}
               {phase === 'loading' && <Loader2 className="h-5 w-5 animate-spin" aria-label="Signing in" />}
               {phase === 'done' && <Check className="h-5 w-5" strokeWidth={3} aria-label="Signed in" />}

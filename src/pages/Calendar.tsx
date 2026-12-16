@@ -33,7 +33,7 @@ export default function Calendar() {
   }, [view, cursor]);
   const moments = useMemo(() => {
     const m = new Map<string, string>();
-    for (const x of momentsBetween(days[0], days[days.length - 1])) m.set(x.date, m.has(x.date) ? m.get(x.date) + ' · ' + x.name : x.name);
+    for (const x of momentsBetween(days[0], days[days.length - 1], brand?.country)) m.set(x.date, m.has(x.date) ? m.get(x.date) + ' · ' + x.name : x.name);
     return m;
   }, [days]);
   const unscheduled = posts.rows.filter((p) => !p.scheduled_at && p.status !== 'posted');

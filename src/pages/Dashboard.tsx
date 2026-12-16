@@ -75,7 +75,16 @@ export default function Dashboard() {
       {/* Hero + Up next */}
       <div className="flex flex-wrap gap-[18px]">
         <section className="relative flex min-h-[340px] min-w-0 flex-[2_1_520px] animate-rise flex-col justify-between overflow-hidden rounded-[30px] bg-card p-8 shadow-card">
-          <div aria-hidden className="absolute right-[7%] top-[14%] h-[230px] w-[230px] animate-morph bg-[radial-gradient(circle_at_30%_28%,#fff_0_6%,#FFC2CC_14%,#D2042D_40%,#6E0217_76%,#1E0006_100%)] shadow-[inset_-24px_-30px_60px_rgba(0,0,0,.35),inset_18px_22px_40px_rgba(255,255,255,.35),0_40px_70px_rgba(210,4,45,.35)]" />
+          {/* Week at a glance: one bar per day, filled when something is planned */}
+          <div aria-hidden className="pointer-events-none absolute bottom-8 right-8 top-8 hidden items-end gap-2 [@media(min-width:1280px)]:flex">
+            {week.map((w, i) => (
+              <div key={i} className="flex h-full flex-col items-center justify-end gap-2">
+                <div className={cx('w-[26px] rounded-full transition-all duration-700', w.posts.length ? 'bg-cherry shadow-[0_12px_24px_rgba(225,29,72,.28)]' : 'stripe border border-edge')}
+                  style={{ height: `${w.posts.length ? 38 + Math.min(w.posts.length, 3) * 18 : 30}%`, transitionDelay: `${i * 60}ms` }} />
+                <span className="text-[11px] font-semibold text-mute">{format(days[i], 'EEEEE')}</span>
+              </div>
+            ))}
+          </div>
           <div className="relative max-w-[560px]">
             <div className="text-[13px] uppercase tracking-[.1em] text-mute">{format(now, 'EEEE d MMMM')}</div>
             <h1 className="mt-3.5 font-display text-[clamp(44px,5.4vw,80px)] font-extrabold leading-[.92] tracking-[-0.045em]">Your week,<br /><Accent>triaged.</Accent></h1>
@@ -126,7 +135,7 @@ export default function Dashboard() {
       {/* Top video */}
       {topVideo && (
         <Card className="lift flex flex-wrap items-center gap-5 p-5">
-          <div className="grid h-[140px] w-[84px] flex-none place-items-center rounded-2xl bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#C0032A)] bg-cover bg-center" style={topVideo.thumbnail_url ? { backgroundImage: `url(${topVideo.thumbnail_url})` } : undefined} />
+          <div className="grid h-[140px] w-[84px] flex-none place-items-center rounded-2xl bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#BE123C)] bg-cover bg-center" style={topVideo.thumbnail_url ? { backgroundImage: `url(${topVideo.thumbnail_url})` } : undefined} />
           <div className="min-w-0 flex-[1_1_260px]">
             <div className="text-xs uppercase tracking-[.1em] text-mute">Top video · {PLATFORMS[topVideo.platform].label}</div>
             <div className="mt-1.5 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.03em]">{topVideo.title}</div>

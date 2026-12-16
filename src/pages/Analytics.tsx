@@ -128,7 +128,7 @@ function PostResults() {
               <span className="flex items-center">{d}</span>
               {Array.from({ length: 6 }, (_, hi) => {
                 const c = heat.cells.get(`${di}-${hi}`); const v = c ? c.eng / c.reach / maxRate : 0;
-                return <span key={hi} title={c ? `${((c.eng / c.reach) * 100).toFixed(1)}% engagement` : 'No posts'} className={cx('h-7 rounded-md', !c && 'bg-tint')} style={c ? { background: `rgba(210,4,45,${0.15 + v * 0.85})` } : undefined} />;
+                return <span key={hi} title={c ? `${((c.eng / c.reach) * 100).toFixed(1)}% engagement` : 'No posts'} className={cx('h-7 rounded-md', !c && 'bg-tint')} style={c ? { background: `rgba(225,29,72,${0.15 + v * 0.85})` } : undefined} />;
               })}
             </Fragment>))}
           </div>

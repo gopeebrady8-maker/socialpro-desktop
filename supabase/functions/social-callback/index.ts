@@ -11,7 +11,7 @@ const page = (title: string, msg: string, ok: boolean) => new Response(
   `<!doctype html><meta charset="utf-8"><title>SocialPro</title>
   <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F3F0;font-family:system-ui,sans-serif;color:#0F1012">
   <div style="max-width:420px;padding:40px;border-radius:28px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.08);text-align:center">
-  <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:${ok ? '#D2042D' : '#F5A524'};color:#fff;display:flex;align-items:center;justify-content:center;font:800 24px system-ui">${ok ? '✓' : '!'}</div>
+  <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:${ok ? '#E11D48' : '#F5A524'};color:#fff;display:flex;align-items:center;justify-content:center;font:800 24px system-ui">${ok ? '✓' : '!'}</div>
   <h1 style="margin:0 0 8px;font-size:26px">${title}</h1><p style="margin:0 0 20px;color:#5B5E66;line-height:1.5">${msg}</p>
   <a href="socialpro://connected" style="display:inline-block;background:#0F1012;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">Back to SocialPro</a>
   </div></body>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: ok ? 200 : 400 });

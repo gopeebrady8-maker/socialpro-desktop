@@ -107,7 +107,7 @@ export default function Create() {
             <Field label="Tone"><Select value={tone} onChange={(e) => setTone(e.target.value)}>{['friendly', 'professional', 'playful', 'bold'].map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</Select></Field>
             <Field label="Length"><Select value={length} onChange={(e) => setLength(e.target.value)}><option value="short">Short</option><option value="medium">Medium</option><option value="long">Long</option></Select></Field>
             <Field label="Call to action"><Select value={cta} onChange={(e) => setCta(e.target.value)}>{['Book a table', 'Shop now', 'Send us a DM', 'Link in bio', 'Call us', 'None'].map((c) => <option key={c}>{c}</option>)}</Select></Field>
-            <Field label="Language"><Select value={slang ? 'slang' : 'en'} onChange={(e) => setSlang(e.target.value === 'slang')}><option value="en">English</option><option value="slang">English + SA slang</option></Select></Field>
+            <Field label="Language"><Select value={slang ? 'slang' : 'en'} onChange={(e) => setSlang(e.target.value === 'slang')}><option value="en">English</option><option value="slang">English + local slang</option></Select></Field>
           </div>
           <div className="rounded-[14px] border border-edge px-3"><Toggle checked={emoji} onChange={setEmoji} label="Use emoji" /></div>
           <AiButton size="lg" loading={busy === 'gen'} onClick={generate}>{media ? 'Suggest captions for this image' : 'Generate 3 versions'}</AiButton>

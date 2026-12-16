@@ -7,6 +7,8 @@ import { DEMO_USER } from '@/lib/demo';
 import { useTable } from '@/lib/store';
 import { onDeepLink } from '@/lib/desktop';
 
+/** US dollar price shown worldwide; South Africa sees and pays the rand price. */
+export const USD_PRICE: Record<string, number> = { starter: 6, pro: 14, agency: 22 };
 export const PLANS: PlanRow[] = [
   { tier: 'starter', name: 'Starter', price_zar_cents: 9900, max_brands: 1, ai_captions_per_month: 30, campaigns: false, analytics: false, client_reports: false, team_members: false },
   { tier: 'pro', name: 'Pro', price_zar_cents: 24900, max_brands: 3, ai_captions_per_month: null, campaigns: true, analytics: true, client_reports: false, team_members: false },

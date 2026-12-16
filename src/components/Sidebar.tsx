@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { BarChart3, CalendarDays, ChevronRight, Flag, Hash, LayoutGrid, Layers, Lightbulb, Moon, PenLine, Shield, SlidersHorizontal, Sun } from 'lucide-react';
+import { BarChart3, CalendarDays, ChevronRight, Flag, Hash, LayoutGrid, Layers, Lightbulb, PenLine, Shield, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@/context/app';
 import { cx, DesignedBy } from './ui';
@@ -18,7 +18,7 @@ export const NAV = [
 ];
 
 export function Sidebar() {
-  const { dark, setDark, trialDaysLeft, plan, user } = useApp();
+  const { trialDaysLeft, plan, user } = useApp();
   const [open, setOpen] = useState<boolean>(() => localStorage.getItem('sp:sideOpen') !== 'false');
   const loc = useLocation();
   const items = user?.isAdmin ? [...NAV, { to: '/admin', label: 'Admin', icon: Shield }] : NAV;
@@ -26,7 +26,7 @@ export function Sidebar() {
   const toggle = () => { setOpen(!open); localStorage.setItem('sp:sideOpen', String(!open)); };
 
   return (
-    <nav aria-label="Main" className={cx('glass relative z-20 flex flex-none flex-col gap-3.5 self-start rounded-[30px] px-3 py-3.5 shadow-[0_20px_50px_rgba(0,0,0,.08)] transition-[width] duration-300', open ? 'w-[236px]' : 'w-[72px]')}>
+    <nav aria-label="Main" className={cx('glass relative z-20 flex h-full flex-none flex-col gap-3.5 rounded-[30px] px-3 py-3.5 shadow-[0_20px_50px_rgba(0,0,0,.08)] transition-[width] duration-300', open ? 'w-[236px]' : 'w-[72px]')}>
       <div className="flex items-center gap-2.5 px-1.5 py-1">
         <LogoMark size={38} />
         {open && <span className="whitespace-nowrap font-display text-[17px] font-extrabold tracking-[-0.02em]">Social<span className="text-accent">Pro</span></span>}
@@ -48,8 +48,9 @@ export function Sidebar() {
         ))}
       </div>
 
+      <div className="min-h-2 flex-1" />
       {open && (
-        <div className="relative mt-1.5 flex flex-col gap-2 overflow-hidden rounded-[20px] bg-ink p-4 text-paper">
+        <div className="relative flex flex-col gap-2 overflow-hidden rounded-[20px] bg-ink p-4 text-paper">
           <div aria-hidden className="absolute -right-8 -top-8 h-[90px] w-[90px] animate-[spin_18s_linear_infinite] rounded-full border-[10px] border-cherry/60 border-r-transparent" />
           <div className="relative font-display text-base font-bold leading-tight">
             {trialDaysLeft != null ? <>{plan.name} trial<br />{trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left</> : <>{plan.name} plan</>}
@@ -59,10 +60,6 @@ export function Sidebar() {
         </div>
       )}
 
-      <button type="button" onClick={() => setDark(!dark)} aria-label="Switch light or dark mode"
-        className={cx('flex h-10 items-center rounded-full border border-edge bg-tint p-1', dark ? 'justify-end' : 'justify-start')}>
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-fg text-bg">{dark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}</span>
-      </button>
       <DesignedBy compact={!open} className="justify-center pb-0.5" />
     </nav>
   );

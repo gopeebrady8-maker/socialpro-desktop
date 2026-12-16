@@ -1,6 +1,8 @@
 /**
- * South African marketing moments. Used by the app (calendar badges) and copied into
+ * Marketing moments, worldwide plus country packs. Used by the app (calendar badges) and copied into
  * supabase/functions/_shared/moments.ts for the AI (keep the two files in sync).
+ * A brand's `country` (ISO code like 'US', 'GB', 'ZA') picks its pack; brands with no country get the worldwide list.
+ * Moving lunar dates (Diwali, Eid, Lunar New Year) are left to the AI, which knows them per year.
  */
 export interface Moment { name: string; date: (year: number) => Date; kind: 'holiday' | 'retail' | 'season' | 'culture'; }
 
@@ -26,30 +28,105 @@ const easter = (y: number) => {
 };
 const addDays = (x: Date, n: number) => new Date(x.getTime() + n * 86400000);
 
-export const SA_MOMENTS: Moment[] = [
+/** Moments most countries share. */
+const GLOBAL: Moment[] = [
   { name: "New Year's Day", date: (y) => d(y, 1, 1), kind: 'holiday' },
-  { name: 'Back to School', date: (y) => nthWeekday(y, 1, 3, 2), kind: 'retail' },
   { name: "Valentine's Day", date: (y) => d(y, 2, 14), kind: 'culture' },
-  { name: 'Human Rights Day', date: (y) => d(y, 3, 21), kind: 'holiday' },
-  { name: 'Good Friday', date: (y) => addDays(easter(y), -2), kind: 'holiday' },
-  { name: 'Family Day', date: (y) => addDays(easter(y), 1), kind: 'holiday' },
-  { name: 'Freedom Day', date: (y) => d(y, 4, 27), kind: 'holiday' },
-  { name: "Workers' Day", date: (y) => d(y, 5, 1), kind: 'holiday' },
-  { name: "Mother's Day", date: (y) => nthWeekday(y, 5, 0, 2), kind: 'culture' },
-  { name: 'Youth Day', date: (y) => d(y, 6, 16), kind: 'holiday' },
-  { name: "Father's Day", date: (y) => nthWeekday(y, 6, 0, 3), kind: 'culture' },
-  { name: "National Women's Day", date: (y) => d(y, 8, 9), kind: 'holiday' },
-  { name: 'Spring Day', date: (y) => d(y, 9, 1), kind: 'season' },
-  { name: 'Heritage Day (Braai Day)', date: (y) => d(y, 9, 24), kind: 'holiday' },
-  { name: 'Black Friday', date: (y) => lastWeekday(y, 11, 5), kind: 'retail' },
+  { name: "International Women's Day", date: (y) => d(y, 3, 8), kind: 'culture' },
+  { name: 'Easter Sunday', date: (y) => easter(y), kind: 'holiday' },
+  { name: 'Earth Day', date: (y) => d(y, 4, 22), kind: 'culture' },
+  { name: 'Halloween', date: (y) => d(y, 10, 31), kind: 'culture' },
+  { name: 'Black Friday', date: (y) => addDays(nthWeekday(y, 11, 4, 4), 1), kind: 'retail' },
+  { name: 'Cyber Monday', date: (y) => addDays(nthWeekday(y, 11, 4, 4), 4), kind: 'retail' },
   { name: 'Festive season starts', date: (y) => d(y, 12, 1), kind: 'season' },
-  { name: 'Day of Reconciliation', date: (y) => d(y, 12, 16), kind: 'holiday' },
   { name: 'Christmas Day', date: (y) => d(y, 12, 25), kind: 'holiday' },
-  { name: 'Day of Goodwill', date: (y) => d(y, 12, 26), kind: 'holiday' },
   { name: "New Year's Eve", date: (y) => d(y, 12, 31), kind: 'culture' },
 ];
+/** Mother's Day / Father's Day on the most common dates (2nd Sunday of May, 3rd Sunday of June). */
+const PARENTS: Moment[] = [
+  { name: "Mother's Day", date: (y) => nthWeekday(y, 5, 0, 2), kind: 'culture' },
+  { name: "Father's Day", date: (y) => nthWeekday(y, 6, 0, 3), kind: 'culture' },
+];
 
-/** Most South Africans are paid on the 25th or the last working day; the weekend after is "payday weekend". */
+const PACKS: Record<string, Moment[]> = {
+  ZA: [
+    ...PARENTS,
+    { name: 'Back to School', date: (y) => nthWeekday(y, 1, 3, 2), kind: 'retail' },
+    { name: 'Human Rights Day', date: (y) => d(y, 3, 21), kind: 'holiday' },
+    { name: 'Good Friday', date: (y) => addDays(easter(y), -2), kind: 'holiday' },
+    { name: 'Family Day', date: (y) => addDays(easter(y), 1), kind: 'holiday' },
+    { name: 'Freedom Day', date: (y) => d(y, 4, 27), kind: 'holiday' },
+    { name: "Workers' Day", date: (y) => d(y, 5, 1), kind: 'holiday' },
+    { name: 'Youth Day', date: (y) => d(y, 6, 16), kind: 'holiday' },
+    { name: "National Women's Day", date: (y) => d(y, 8, 9), kind: 'holiday' },
+    { name: 'Spring Day', date: (y) => d(y, 9, 1), kind: 'season' },
+    { name: 'Heritage Day (Braai Day)', date: (y) => d(y, 9, 24), kind: 'holiday' },
+    { name: 'Day of Reconciliation', date: (y) => d(y, 12, 16), kind: 'holiday' },
+    { name: 'Day of Goodwill', date: (y) => d(y, 12, 26), kind: 'holiday' },
+  ],
+  US: [
+    ...PARENTS,
+    { name: 'Super Bowl Sunday', date: (y) => nthWeekday(y, 2, 0, 2), kind: 'culture' },
+    { name: "St Patrick's Day", date: (y) => d(y, 3, 17), kind: 'culture' },
+    { name: 'Memorial Day', date: (y) => lastWeekday(y, 5, 1), kind: 'holiday' },
+    { name: 'Independence Day', date: (y) => d(y, 7, 4), kind: 'holiday' },
+    { name: 'Back to School', date: (y) => d(y, 8, 1), kind: 'retail' },
+    { name: 'Labor Day', date: (y) => nthWeekday(y, 9, 1, 1), kind: 'holiday' },
+    { name: 'Thanksgiving', date: (y) => nthWeekday(y, 11, 4, 4), kind: 'holiday' },
+    { name: 'Small Business Saturday', date: (y) => addDays(nthWeekday(y, 11, 4, 4), 2), kind: 'retail' },
+  ],
+  CA: [
+    ...PARENTS,
+    { name: 'Family Day', date: (y) => nthWeekday(y, 2, 1, 3), kind: 'holiday' },
+    { name: 'Victoria Day', date: (y) => addDays(d(y, 5, 25), -((d(y, 5, 25).getUTCDay() + 6) % 7)), kind: 'holiday' },
+    { name: 'Canada Day', date: (y) => d(y, 7, 1), kind: 'holiday' },
+    { name: 'Labour Day', date: (y) => nthWeekday(y, 9, 1, 1), kind: 'holiday' },
+    { name: 'Thanksgiving', date: (y) => nthWeekday(y, 10, 1, 2), kind: 'holiday' },
+    { name: 'Boxing Day', date: (y) => d(y, 12, 26), kind: 'retail' },
+  ],
+  GB: [
+    { name: 'Mothering Sunday', date: (y) => addDays(easter(y), -21), kind: 'culture' },
+    { name: "Father's Day", date: (y) => nthWeekday(y, 6, 0, 3), kind: 'culture' },
+    { name: "St Patrick's Day", date: (y) => d(y, 3, 17), kind: 'culture' },
+    { name: 'Good Friday', date: (y) => addDays(easter(y), -2), kind: 'holiday' },
+    { name: 'Easter Monday', date: (y) => addDays(easter(y), 1), kind: 'holiday' },
+    { name: 'Early May bank holiday', date: (y) => nthWeekday(y, 5, 1, 1), kind: 'holiday' },
+    { name: 'Spring bank holiday', date: (y) => lastWeekday(y, 5, 1), kind: 'holiday' },
+    { name: 'Summer bank holiday', date: (y) => lastWeekday(y, 8, 1), kind: 'holiday' },
+    { name: 'Bonfire Night', date: (y) => d(y, 11, 5), kind: 'culture' },
+    { name: 'Boxing Day', date: (y) => d(y, 12, 26), kind: 'retail' },
+  ],
+  AU: [
+    { name: 'Australia Day', date: (y) => d(y, 1, 26), kind: 'holiday' },
+    { name: 'Good Friday', date: (y) => addDays(easter(y), -2), kind: 'holiday' },
+    { name: 'Anzac Day', date: (y) => d(y, 4, 25), kind: 'holiday' },
+    { name: "Mother's Day", date: (y) => nthWeekday(y, 5, 0, 2), kind: 'culture' },
+    { name: "Father's Day", date: (y) => nthWeekday(y, 9, 0, 1), kind: 'culture' },
+    { name: 'Click Frenzy', date: (y) => nthWeekday(y, 11, 2, 2), kind: 'retail' },
+    { name: 'Boxing Day', date: (y) => d(y, 12, 26), kind: 'retail' },
+  ],
+  NZ: [
+    { name: 'Waitangi Day', date: (y) => d(y, 2, 6), kind: 'holiday' },
+    { name: 'Anzac Day', date: (y) => d(y, 4, 25), kind: 'holiday' },
+    { name: "Mother's Day", date: (y) => nthWeekday(y, 5, 0, 2), kind: 'culture' },
+    { name: "Father's Day", date: (y) => nthWeekday(y, 9, 0, 1), kind: 'culture' },
+    { name: 'Boxing Day', date: (y) => d(y, 12, 26), kind: 'retail' },
+  ],
+};
+
+/** Countries with their own pack, for the brand form. Others use the worldwide list. */
+export const COUNTRIES: { code: string; name: string }[] = [
+  { code: '', name: 'Worldwide' },
+  { code: 'AU', name: 'Australia' },
+  { code: 'CA', name: 'Canada' },
+  { code: 'NZ', name: 'New Zealand' },
+  { code: 'ZA', name: 'South Africa' },
+  { code: 'GB', name: 'United Kingdom' },
+  { code: 'US', name: 'United States' },
+];
+export const countryName = (code: string | null | undefined) => COUNTRIES.find((c) => c.code === (code ?? ''))?.name ?? code ?? 'Worldwide';
+
+/** In South Africa most people are paid on the 25th or the last working day; the weekend after is "payday weekend". */
 export function paydayWeekend(year: number, month: number): Date {
   let p = d(year, month, 25);
   const dow = p.getUTCDay();
@@ -58,17 +135,20 @@ export function paydayWeekend(year: number, month: number): Date {
   return addDays(p, (5 - p.getUTCDay() + 7) % 7); // the Friday on/after payday
 }
 
-export function momentsBetween(from: Date, to: Date): { name: string; date: string }[] {
+export function momentsBetween(from: Date, to: Date, country?: string | null): { name: string; date: string }[] {
+  const code = (country ?? '').toUpperCase();
+  const list = [...GLOBAL, ...(PACKS[code] ?? PARENTS)];
   const out: { name: string; date: string }[] = [];
   for (let y = from.getUTCFullYear(); y <= to.getUTCFullYear(); y++) {
-    for (const m of SA_MOMENTS) {
+    for (const m of list) {
       const dt = m.date(y);
       if (dt >= from && dt <= to) out.push({ name: m.name, date: dt.toISOString().slice(0, 10) });
     }
-    for (let mo = 1; mo <= 12; mo++) {
+    if (code === 'ZA') for (let mo = 1; mo <= 12; mo++) {
       const pd = paydayWeekend(y, mo);
       if (pd >= from && pd <= to) out.push({ name: 'Payday weekend', date: pd.toISOString().slice(0, 10) });
     }
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  const seen = new Set<string>();
+  return out.sort((a, b) => a.date.localeCompare(b.date)).filter((m) => { const k = m.date + m.name; if (seen.has(k)) return false; seen.add(k); return true; });
 }

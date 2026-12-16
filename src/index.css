@@ -9,8 +9,9 @@
   --muted: 91 94 102;     /* #5B5E66 */
   --line: 227 227 222;
   --soft: 239 239 234;
-  --accent-text: 192 3 42;   /* #C0032A – cherry readable on light */
+  --accent-text: 190 18 60;   /* #BE123C – cherry readable on light */
   --attention-text: 138 90 0;
+  --ink: 15 16 18;
   color-scheme: light;
 }
 .dark {
@@ -20,8 +21,9 @@
   --muted: 163 166 173;
   --line: 44 46 51;
   --soft: 35 36 40;
-  --accent-text: 255 90 118;  /* #FF5A76 – cherry readable on dark */
+  --accent-text: 251 113 133;  /* #FB7185 – cherry readable on dark */
   --attention-text: 245 192 74;
+  --ink: 40 42 48;          /* dark cards lift off the dark background */
   color-scheme: dark;
 }
 

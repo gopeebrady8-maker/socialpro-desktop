@@ -9,7 +9,7 @@
 import { corsHeaders, errorJson, json } from '../_shared/cors.ts';
 import { admin, getCaller, planFor, roleOn } from '../_shared/supabase.ts';
 import { askJson, image, text } from '../_shared/claude.ts';
-import { momentsBetween } from '../_shared/moments.ts';
+import { countryName, momentsBetween } from '../_shared/moments.ts';
 import { PLATFORMS, type Platform } from '../_shared/platforms.ts';
 
 type Action =
@@ -74,7 +74,8 @@ function describeBrand(b: any): string {
   return [
     `Business: ${b.name}`,
     b.industry && `Industry: ${b.industry}`,
-    b.location && `Location: ${b.location} (South Africa)`,
+    b.location && `Location: ${b.location}`,
+    `Country: ${countryName(b.country)}`,
     b.target_audience && `Target audience: ${b.target_audience}`,
     `Brand voice: ${b.voice}`,
     b.products && `Products/services: ${b.products}`,
@@ -82,8 +83,8 @@ function describeBrand(b: any): string {
   ].filter(Boolean).join('\n');
 }
 
-const BASE = `You are SocialPro, a social media strategist for South African small businesses.
-Write in South African English (colour, organise, rand amounts as R199). Be specific to the business, never generic.
+const BASE = `You are SocialPro, a social media strategist for small businesses anywhere in the world.
+Write in the English used in the business's country (US spelling for the US, British spelling elsewhere) and its local currency. Be specific to the business, never generic.
 Respect the brand voice and never use the brand's banned words. Never invent facts about the business (prices, awards, dates) that weren't given; use [PLACEHOLDER] instead.`;
 
 function platformRules(p: Platform) {
@@ -95,7 +96,7 @@ function platformRules(p: Platform) {
 async function run(action: Action, input: any, brand: any, ctx: string) {
   const today = new Date();
   const in60 = new Date(today.getTime() + 60 * 86400000);
-  const moments = momentsBetween(today, in60).map((m) => `${m.date} ${m.name}`).join('\n');
+  const moments = momentsBetween(today, in60, brand.country).map((m) => `${m.date} ${m.name}`).join('\n');
 
   switch (action) {
     case 'ideas': {
@@ -105,7 +106,7 @@ async function run(action: Action, input: any, brand: any, ctx: string) {
         [text(`Give ${n} post ideas.
 Platform: ${input.platform ?? 'any of Instagram, Facebook, TikTok, LinkedIn, X'}
 Goal: ${input.goal ?? 'mix of sales, awareness, engagement, launch'}
-Upcoming South African moments (use the relevant ones, also consider payday weekends, school holidays, festive season):
+Upcoming moments for ${countryName(brand.country)} (use the relevant ones; also consider local school holidays, paydays and moving dates such as Diwali, Eid or Lunar New Year if they matter to this audience):
 ${moments}
 Return {"ideas":[{"title":string,"body":string (1-2 sentences on what to show/say),"platform":"instagram|facebook|tiktok|linkedin|x","goal":"sales|awareness|engagement|launch","format":"Reel|Carousel|Story|Photo|Video|Text post|Graphic","moment":string|null,"suggested_date":"YYYY-MM-DD"|null}]}`)],
         3000);
@@ -120,7 +121,7 @@ Topic: ${input.topic}
 Tone: ${input.tone ?? brand.voice}. Length: ${input.length ?? 'medium'}.
 Emoji: ${input.emoji === false ? 'none at all' : 'a few, where natural'}.
 Call to action: ${input.cta ?? 'choose a fitting one'}.
-Language: ${input.slang ? 'English with light, natural South African slang (e.g. lekker, howzit, now-now) — never forced' : 'plain English'}.
+Language: ${input.slang ? `English with light, natural local slang from ${brand.location ?? countryName(brand.country)} — never forced` : 'plain English'}.
 Each version must fit the platform limit including hashtags.
 Return {"versions":[{"text":string,"hashtags":[string]}]}`)]);
     }
@@ -161,8 +162,8 @@ Return {"description":string (what you see, one line),"versions":[{"text":string
         `${BASE}\n\n${ctx}`,
         [text(`Suggest hashtags for ${PLATFORMS[p].label}.
 Topic: ${input.topic}
-Location: ${input.location ?? brand.location ?? 'South Africa'}
-Give 6–8 in each group: popular (broad, high volume), niche (specific to the topic), local (town, city, province, e.g. #Durban #Amanzimtoti #KZN).
+Location: ${input.location ?? brand.location ?? countryName(brand.country)}
+Give 6–8 in each group: popular (broad, high volume), niche (specific to the topic), local (town, city, region of the business, e.g. #Austin #ATX #Texas).
 Only real, commonly used hashtags. No banned or spammy tags.
 Return {"popular":[string],"niche":[string],"local":[string]}`)]);
     }
@@ -175,7 +176,7 @@ Return {"popular":[string],"niche":[string],"local":[string]}`)]);
 Fill ONLY days that are empty. Already planned: ${JSON.stringify(input.existing ?? [])}
 Use a balanced mix across the week: promo, value tip, behind the scenes, testimonial, engagement post.
 Consider these upcoming moments: ${moments}
-Pick good local posting times (South Africa, SAST).
+Pick good local posting times for the business's own time zone.
 Return {"posts":[{"date":"YYYY-MM-DD","time":"HH:MM","platform":string,"post_type":"promo|value tip|behind the scenes|testimonial|engagement","title":string,"caption":string,"hashtags":[string]}]}`)],
         3500);
     }

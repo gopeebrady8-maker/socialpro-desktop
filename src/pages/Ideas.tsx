@@ -36,7 +36,7 @@ export default function Ideas() {
     <div className="flex flex-col gap-[22px]">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <H1>Never run out<br />of <Accent>ideas.</Accent></H1>
-        <p className="max-w-[380px] text-[15px] leading-relaxed text-mute">Ideas written for your brand voice, your platforms and South African moments like payday weekends, Heritage Day and the festive season.</p>
+        <p className="max-w-[380px] text-[15px] leading-relaxed text-mute">Ideas written for your brand voice, your platforms and the dates that matter where your customers are.</p>
       </div>
       <Card className="flex flex-wrap items-end gap-[18px] p-5">
         <div className="flex flex-col gap-2"><span className="text-xs font-semibold text-mute">Platform</span>

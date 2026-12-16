@@ -49,24 +49,26 @@ export function ConnectedAccounts() {
         <H2 className="text-xl">Connected accounts</H2>
         <span className="text-xs text-mute">Read-only access to stats. Instagram needs a Business or Creator account.</span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         {CONNECTABLE.map((p) => {
           const acc = accounts.rows.find((a) => a.platform === p);
           const on = acc && acc.status !== 'revoked';
           return (
-            <div key={p} className={cx('flex items-center gap-3 rounded-[18px] border border-edge p-3', !on && 'bg-tint')}>
-              <PlatformBadge platform={p} size="md" />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold">{PLATFORMS[p].label}</div>
-                <div className="truncate text-xs text-mute">
-                  {on ? `${acc!.handle ?? ''} · ${acc!.status === 'connected' ? `synced ${acc!.last_synced_at ? formatDistanceToNow(new Date(acc!.last_synced_at)) + ' ago' : 'soon'}` : acc!.status === 'expired' ? 'reconnect needed' : 'sync problem'}` : 'Connect to pull video stats'}
+            <div key={p} className={cx('flex flex-col gap-3 rounded-[18px] border border-edge p-3.5', !on && 'bg-tint')}>
+              <div className="flex min-w-0 items-center gap-3">
+                <PlatformBadge platform={p} size="md" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">{PLATFORMS[p].label}</div>
+                  <div className="truncate text-xs text-mute">
+                    {on ? `${acc!.handle ?? ''} · ${acc!.status === 'connected' ? `synced ${acc!.last_synced_at ? formatDistanceToNow(new Date(acc!.last_synced_at)) + ' ago' : 'soon'}` : acc!.status === 'expired' ? 'reconnect needed' : 'sync problem'}` : 'Connect to pull video stats'}
+                  </div>
                 </div>
               </div>
               {on ? (
                 acc!.status === 'connected'
-                  ? <Button size="sm" variant="outline" onClick={() => accounts.remove(acc!.id)}>Disconnect</Button>
-                  : <Button size="sm" variant="primary" loading={busy === p} onClick={() => connect(p)}>Reconnect</Button>
-              ) : <Button size="sm" variant="primary" loading={busy === p} onClick={() => connect(p)}>Connect</Button>}
+                  ? <Button size="sm" variant="outline" className="w-full" onClick={() => accounts.remove(acc!.id)}>Disconnect</Button>
+                  : <Button size="sm" variant="primary" className="w-full" loading={busy === p} onClick={() => connect(p)}>Reconnect</Button>
+              ) : <Button size="sm" variant="primary" className="w-full" loading={busy === p} onClick={() => connect(p)}>Connect</Button>}
             </div>
           );
         })}
@@ -151,7 +153,7 @@ export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
           {list.map((v, i) => (
             <button key={v.id} role="option" aria-selected={v.id === sel?.id} type="button" onClick={() => setSelId(v.id)}
               className={cx('lift flex w-[236px] flex-none items-center gap-3 rounded-[20px] bg-card p-2.5 text-left', v.id === sel?.id ? 'border-2 border-fg' : 'border border-edge')}>
-              <span className="grid h-[72px] w-11 flex-none place-items-center rounded-[10px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#C0032A)] bg-cover bg-center" style={v.thumbnail_url ? { backgroundImage: `url(${v.thumbnail_url})` } : undefined}>
+              <span className="grid h-[72px] w-11 flex-none place-items-center rounded-[10px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#BE123C)] bg-cover bg-center" style={v.thumbnail_url ? { backgroundImage: `url(${v.thumbnail_url})` } : undefined}>
                 <Play className="h-3.5 w-3.5 fill-white text-white" /></span>
               <span className="min-w-0"><span className="block text-[11px] font-bold" style={{ color: PLATFORMS[v.platform].color }}>{PLATFORMS[v.platform].label}</span>
                 <span className="line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</span>
@@ -162,7 +164,7 @@ export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
 
         {sel && (
           <div className="flex flex-wrap gap-5">
-            <section className="lift relative flex aspect-[9/16] max-h-[560px] min-w-[260px] flex-[0_1_300px] flex-col justify-between overflow-hidden rounded-[30px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#C0032A)] bg-cover bg-center p-5 text-white"
+            <section className="lift relative flex aspect-[9/16] max-h-[560px] min-w-[260px] flex-[0_1_300px] flex-col justify-between overflow-hidden rounded-[30px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#BE123C)] bg-cover bg-center p-5 text-white"
               style={sel.thumbnail_url ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.35),transparent 40%,rgba(0,0,0,.6)),url(${sel.thumbnail_url})` } : undefined}>
               <div className="flex justify-between text-xs font-semibold"><span className="rounded-full bg-black/35 px-2.5 py-1">{PLATFORMS[sel.platform].label}</span>{sel.duration_sec && <span className="rounded-full bg-black/35 px-2.5 py-1">0:{String(Math.round(sel.duration_sec)).padStart(2, '0')}</span>}</div>
               <button type="button" aria-label="Open the video" onClick={() => sel.permalink && openExternal(sel.permalink)} className="grid h-[72px] w-[72px] place-items-center self-center rounded-full bg-white/20 backdrop-blur-md">{sel.permalink ? <ExternalLink /> : <Play className="fill-white" />}</button>
@@ -189,7 +191,7 @@ export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
                 {curve ? (
                   <svg viewBox="0 0 600 170" role="img" aria-label={`Audience retention for ${sel.title}`} className="mt-2.5 block h-[170px] w-full">
                     {[20, 85, 150].map((y) => <line key={y} x1="0" y1={y} x2="600" y2={y} className="stroke-edge" strokeWidth="1" />)}
-                    <path d={`${path} L598 150 L2 150 Z`} fill="rgba(210,4,45,.16)" />
+                    <path d={`${path} L598 150 L2 150 Z`} fill="rgba(225,29,72,.16)" />
                     <path d={path} fill="none" className="stroke-fg" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
                     {drop && <circle cx={drop.pt[0]} cy={drop.pt[1]} r="7" fill="#F5A524" className="stroke-card" strokeWidth="3" />}
                     <text x="4" y="16" fontSize="11" className="fill-mute">100%</text><text x="4" y="146" fontSize="11" className="fill-mute">0%</text>

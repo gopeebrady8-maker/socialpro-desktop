@@ -62,7 +62,7 @@ export function Layout() {
         </div>
       )}
       <div className="flex min-h-0 flex-1 gap-5 px-5 pb-5">
-        <div className="relative pt-1"><Sidebar /></div>
+        <div className="relative h-full pt-1"><Sidebar /></div>
         <main className="scroll-area min-w-0 flex-1 rounded-[30px] pb-10 pr-1"><Outlet /></main>
       </div>
       <CommandPalette open={search} onClose={() => setSearch(false)} />

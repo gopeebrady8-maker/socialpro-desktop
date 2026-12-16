@@ -24,7 +24,7 @@ socialPRO/
 │  ├─ functions/           Edge Functions: ai, social-connect, social-callback, social-sync, billing-webhook, delete-account, send-invite
 │  └─ cron.sql             Optional 6-hourly stats refresh
 ├─ brand/                  SocialPro logo + BT Design logo files
-└─ setup/release.yml       Release build for Mac + Windows with auto-update (move it to .github/workflows/ – see section 5)
+└─ .github/workflows/build-desktop.yml   Mac + Windows build with auto-update (see section 5)
 ```
 
 **Security:** the desktop app only ever holds the public Supabase *anon* key. The AI key, social platform secrets and

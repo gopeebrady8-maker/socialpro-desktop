@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
-import { useApp, PLANS } from '@/context/app';
+import { useApp, PLANS, USD_PRICE } from '@/context/app';
 import { callFn } from '@/lib/api';
 import { resetDemo } from '@/lib/store';
 import { DEMO_MODE } from '@/lib/env';
@@ -32,7 +32,7 @@ export default function Settings() {
           {tab === 'billing' && (<>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-ink px-[22px] py-[18px] text-paper">
               <span className="text-[15px]"><strong className="text-cherry-light">{trialDaysLeft != null ? `${plan.name} free trial` : `${plan.name} plan`}</strong>{trialDaysLeft != null ? ` · ${trialDaysLeft} days left. No card needed until you choose a plan.` : ''}</span>
-              <span className="text-[13px] opacity-70">Payments via PayFast or Paystack</span>
+              <span className="text-[13px] opacity-70">Card payments open soon</span>
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-4">
               {PLANS.map((p) => {
@@ -41,7 +41,8 @@ export default function Settings() {
                 return (
                   <div key={p.tier} className={cx('lift flex flex-col gap-3.5 rounded-card p-6', hl ? 'bg-cherry text-white' : 'border border-edge bg-card')}>
                     <div className="flex items-center justify-between"><span className="font-display text-[22px] font-extrabold">{p.name}</span>{hl && <span className="text-[11px] font-bold uppercase tracking-wide">Current</span>}</div>
-                    <div><span className="font-display text-5xl font-extrabold tracking-[-0.04em]">R{p.price_zar_cents / 100}</span><span className="text-sm opacity-70"> / month</span></div>
+                    <div><span className="font-display text-5xl font-extrabold tracking-[-0.04em]">${USD_PRICE[p.tier]}</span><span className="text-sm opacity-70"> / month</span>
+                      <div className="mt-1 text-xs opacity-70">R{p.price_zar_cents / 100} / month in South Africa</div></div>
                     <ul className="flex flex-col gap-2">{items.map((it) => <li key={it} className="flex gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 flex-none" strokeWidth={2.4} />{it}</li>)}</ul>
                     <Button variant="dark" className="mt-auto" onClick={() => toast('Payments open soon. You keep Pro during your trial.')}>{hl ? 'Keep ' + p.name : 'Choose ' + p.name}</Button>
                   </div>
@@ -67,16 +68,34 @@ export default function Settings() {
           )}
 
           {tab === 'appearance' && (
-            <Card className="flex flex-col divide-y divide-edge">
-              <H2 className="pb-3">Appearance</H2>
-              <Toggle checked={dark} onChange={setDark} label="Dark mode" note="Graphite theme, easy on the eyes next to video editors" />
-              <Toggle checked={reduceMotion} onChange={setReduceMotion} label="Reduce motion" note="Fewer animations" />
+            <Card className="flex flex-col gap-4">
+              <H2>Appearance</H2>
+              <div className="text-sm font-semibold">Theme</div>
+              <div role="radiogroup" aria-label="Theme" className="grid max-w-[560px] grid-cols-2 gap-3">
+                {([[false, 'Light', 'Off-white, best in daylight'], [true, 'Dark', 'Graphite, easy on the eyes next to video editors']] as const).map(([isDark, label, note]) => (
+                  <button key={label} type="button" role="radio" aria-checked={dark === isDark} onClick={() => setDark(isDark)}
+                    className={cx('flex flex-col gap-2.5 rounded-[20px] border-2 p-3 text-left transition', dark === isDark ? 'border-fg' : 'border-edge hover:border-mute')}>
+                    <span className={cx('flex h-[84px] gap-1.5 rounded-[14px] p-2', isDark ? 'bg-[#0F1012]' : 'bg-[#F3F3F0]')}>
+                      <span className={cx('w-1/4 rounded-[8px]', isDark ? 'bg-[#282A30]' : 'bg-white')} />
+                      <span className="flex flex-1 flex-col gap-1.5">
+                        <span className={cx('h-3 w-2/3 rounded-full', isDark ? 'bg-[#3A3C42]' : 'bg-[#E3E3DE]')} />
+                        <span className={cx('flex-1 rounded-[8px]', isDark ? 'bg-[#1A1B1E]' : 'bg-white')} />
+                        <span className="h-3 w-1/3 rounded-full bg-cherry" />
+                      </span>
+                    </span>
+                    <span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-mute">{note}</span></span>
+                  </button>
+                ))}
+              </div>
+              <div className="divide-y divide-edge border-t border-edge pt-1">
+                <Toggle checked={reduceMotion} onChange={setReduceMotion} label="Reduce motion" note="Fewer animations" />
+              </div>
             </Card>
           )}
 
           {tab === 'privacy' && (
             <Card className="flex flex-col gap-3.5">
-              <H2>Privacy and your data (POPIA)</H2>
+              <H2>Privacy and your data</H2>
               <p className="max-w-[640px] text-sm leading-relaxed text-mute">Your posts, media and stats are private to you and the team members you invite. Social accounts are connected with read-only access to stats, and you can disconnect them at any time.</p>
               <div className="flex flex-wrap gap-2.5">
                 <Button onClick={() => openExternal('https://btdesign.co.za/socialpro/privacy')}>Privacy policy</Button>

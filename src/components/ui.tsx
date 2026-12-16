@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Loader2, Sparkles, X } from 'lucide-react';
 import { PLATFORMS, type Platform } from '@shared/platforms';
+import { PLATFORM_BG, PLATFORM_ICON } from '@shared/platformIcons';
 import type { PostStatus } from '@shared/types';
 import btCherry from '@/assets/bt-logo-cherry.png';
 import btCherryLight from '@/assets/bt-logo-cherry-light.png';
@@ -11,7 +12,7 @@ export const cx = (...c: unknown[]) => c.filter((x): x is string => typeof x ===
 
 type BtnVariant = 'primary' | 'dark' | 'outline' | 'ghost' | 'soft';
 const btn: Record<BtnVariant, string> = {
-  primary: 'bg-cherry text-white shadow-[0_12px_26px_rgba(210,4,45,.28)] hover:brightness-110',
+  primary: 'bg-cherry text-white shadow-[0_12px_26px_rgba(225,29,72,.28)] hover:brightness-110',
   dark: 'bg-fg text-bg hover:opacity-90',
   outline: 'border border-edge bg-transparent text-fg hover:bg-tint',
   ghost: 'bg-transparent text-fg hover:bg-tint',
@@ -34,7 +35,7 @@ export function Card({ className, children, as: As = 'section', ...p }: { classN
 }
 
 export const H1 = ({ children, className }: { children: ReactNode; className?: string }) =>
-  <h1 className={cx('font-display text-[clamp(40px,5vw,72px)] font-extrabold leading-[.92] tracking-[-0.045em]', className)}>{children}</h1>;
+  <h1 className={cx('font-display text-[clamp(40px,5vw,72px)] font-extrabold leading-[.92] tracking-[-0.045em] [word-spacing:.1em]', className)}>{children}</h1>;
 export const Accent = ({ children }: { children: ReactNode }) =>
   <span className="font-serif font-normal italic tracking-[-0.02em] text-accent">{children}</span>;
 export const H2 = ({ children, className }: { children: ReactNode; className?: string }) =>
@@ -82,11 +83,18 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>((p, ref) => <textarea ref={ref} {...p} className={cx(fieldCls, 'resize-y py-3 leading-relaxed', p.className)} />);
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(fieldCls, 'min-h-[46px]', p.className)} />;
 
+export function PlatformIcon({ platform, className = 'h-4 w-4' }: { platform: Platform; className?: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden className={className} fill="currentColor"><path d={PLATFORM_ICON[platform]} /></svg>;
+}
+
 export function PlatformBadge({ platform, size = 'sm' }: { platform: Platform; size?: 'sm' | 'md' }) {
   const p = PLATFORMS[platform];
   return (
-    <span title={p.label} className={cx('inline-flex flex-none items-center justify-center rounded-[10px] font-display font-extrabold text-white', size === 'sm' ? 'h-6 min-w-6 px-1 text-[10px]' : 'h-10 w-10 rounded-xl text-[13px]')}
-      style={{ background: p.color }}>{p.short}</span>
+    <span title={p.label} role="img" aria-label={p.label}
+      className={cx('inline-flex flex-none items-center justify-center text-white ring-1 ring-white/10', size === 'sm' ? 'h-6 w-6 rounded-[8px]' : 'h-10 w-10 rounded-xl')}
+      style={{ background: PLATFORM_BG[platform] }}>
+      <PlatformIcon platform={platform} className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-5 w-5'} />
+    </span>
   );
 }
 

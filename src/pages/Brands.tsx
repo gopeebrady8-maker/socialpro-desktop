@@ -6,6 +6,13 @@ import { useApp } from '@/context/app';
 import { supabase } from '@/lib/supabase';
 import { callFn } from '@/lib/api';
 import { DEMO_MODE } from '@/lib/env';
+import { COUNTRIES } from '@shared/moments';
+
+/** Best guess at the user's country from the computer's language setting (e.g. en-GB → GB). */
+const guessCountry = () => {
+  const region = (navigator.language.split('-')[1] ?? '').toUpperCase();
+  return COUNTRIES.some((c) => c.code === region && region) ? region : null;
+};
 import { Accent, Button, Card, cx, Field, H1, H2, Input, Modal, Pill, Select, Textarea } from '@/components/ui';
 
 const VOICES: Voice[] = ['friendly', 'professional', 'playful', 'bold'];
@@ -51,7 +58,8 @@ export default function Brands() {
             <div className="col-span-2"><H2>Brand profile</H2><p className="mt-1 text-[13px] text-mute">The AI uses this for everything it writes for this brand.</p></div>
             <Field label="Business name"><Input value={form.name} onChange={(e) => up('name', e.target.value)} /></Field>
             <Field label="Industry"><Input value={form.industry ?? ''} onChange={(e) => up('industry', e.target.value)} /></Field>
-            <Field label="Location"><Input value={form.location ?? ''} onChange={(e) => up('location', e.target.value)} placeholder="e.g. Amanzimtoti, KwaZulu-Natal" /></Field>
+            <Field label="Location"><Input value={form.location ?? ''} onChange={(e) => up('location', e.target.value)} placeholder="e.g. Austin, Texas" /></Field>
+            <Field label="Country (for local dates)"><Select value={form.country ?? ''} onChange={(e) => up('country', e.target.value || null)}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></Field>
             <Field label="Target audience"><Input value={form.target_audience ?? ''} onChange={(e) => up('target_audience', e.target.value)} /></Field>
             <div className="col-span-2 flex flex-col gap-2"><span className="text-xs font-semibold text-mute">Brand voice</span>
               <div className="flex flex-wrap gap-2">{VOICES.map((v) => <Pill key={v} active={form.voice === v} onClick={() => up('voice', v)} className="capitalize">{v}</Pill>)}</div></div>
@@ -123,7 +131,7 @@ function AddBrand({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={async () => {
             setBusy(true);
             try {
-              const b = await brandsApi.insert({ name: name.trim(), industry, owner_id: user!.id, voice: 'friendly', colours: [], words_to_avoid: [], is_demo: false, logo_path: null, location: null, target_audience: null, products: null });
+              const b = await brandsApi.insert({ name: name.trim(), industry, owner_id: user!.id, voice: 'friendly', colours: [], words_to_avoid: [], is_demo: false, logo_path: null, location: null, country: guessCountry(), target_audience: null, products: null });
               setBrandId(b.id); toast('Brand added'); onClose();
             } catch (e) { toast(String((e as Error).message).replace(/^BRAND_LIMIT: /, ''), 'error'); }
             setBusy(false);

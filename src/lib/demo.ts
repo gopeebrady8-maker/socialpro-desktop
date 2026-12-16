@@ -17,7 +17,7 @@ const iso = () => now.toISOString();
 export function demoData() {
   const brand: Brand = {
     id: DEMO_BRAND_ID, owner_id: DEMO_USER.id, name: 'Salt & Ember Café', logo_path: null, industry: 'Café and restaurant',
-    location: 'Amanzimtoti, KwaZulu-Natal', target_audience: 'Locals, families and Durban day-trippers, 25–55', voice: 'friendly',
+    location: 'Amanzimtoti, KwaZulu-Natal', country: 'ZA', target_audience: 'Locals, families and Durban day-trippers, 25–55', voice: 'friendly',
     colours: ['#1F3A34', '#E9B872', '#F6EFE4'], products: 'Breakfast, brunch, coffee, milkshakes, festive menu, gift vouchers',
     words_to_avoid: ['cheap', 'guys', 'best in the world'], is_demo: true, created_at: iso(),
   };

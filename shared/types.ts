@@ -8,7 +8,7 @@ export type Voice = 'friendly' | 'professional' | 'playful' | 'bold';
 export type Goal = 'sales' | 'awareness' | 'engagement' | 'launch';
 
 export interface Brand {
-  id: string; owner_id: string; name: string; logo_path: string | null; industry: string | null; location: string | null;
+  id: string; owner_id: string; name: string; logo_path: string | null; industry: string | null; location: string | null; country: string | null;
   target_audience: string | null; voice: Voice; colours: string[]; products: string | null; words_to_avoid: string[];
   is_demo: boolean; created_at: string;
 }

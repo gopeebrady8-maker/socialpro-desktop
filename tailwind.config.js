@@ -1,5 +1,5 @@
 /** SocialPro theme. Neutral graphite + off-white so photos and video previews keep their true colours
- *  (and the app sits comfortably next to dark video editors), one cherry-red accent, amber for "needs attention". */
+ *  (and the app sits comfortably next to dark video editors), one cold red accent, amber for "needs attention". */
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -16,9 +16,9 @@ export default {
         tint: 'rgb(var(--soft) / <alpha-value>)',
         accent: 'rgb(var(--accent-text) / <alpha-value>)',
         attention: 'rgb(var(--attention-text) / <alpha-value>)',
-        ink: '#0F1012',
+        ink: 'rgb(var(--ink) / <alpha-value>)',
         paper: '#F3F3F0',
-        cherry: { DEFAULT: '#D2042D', ink: '#C0032A', light: '#FF5A76', soft: '#FCE4E8' },
+        cherry: { DEFAULT: '#E11D48', ink: '#BE123C', light: '#FB7185', soft: '#FFE4E6' },
         amber: { DEFAULT: '#F5A524', ink: '#8A5A00', light: '#F5C04A' },
         muted: '#5B5E66',
         line: '#E3E3DE',

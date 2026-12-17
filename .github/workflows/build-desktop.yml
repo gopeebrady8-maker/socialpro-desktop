@@ -1,5 +1,5 @@
 # Builds the SocialPro installers for macOS (.dmg, Intel + Apple Silicon) and Windows (.exe + .msi) on GitHub's computers.
-# Run it from GitHub → Actions → "Build SocialPro desktop" → Run workflow, and type the new version (e.g. 0.1.2).
+# Run it from GitHub → Actions → "Build SocialPro desktop" → Run workflow, and type the new version (e.g. 1.0.1).
 # When both builds finish, the release is checked (it must contain the .dmg, .exe and latest.json) and then
 # published automatically as the latest release, so the website's download buttons and the app's auto-update pick it up.
 #
@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version number for this release (e.g. 0.1.1). Must be higher than the last one.'
+        description: 'Version number for this release (e.g. 1.0.1). Must be higher than the last one.'
         required: true
-        default: '0.1.3'
+        default: '1.0.0'
 
 permissions:
   contents: write
@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="${{ github.event.inputs.version }}"
-          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version must look like 0.1.2"; exit 1; fi
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version must look like 1.0.1"; exit 1; fi
           # Reuse a release for this version if one exists (drafts included, matched by tag or by name).
           ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"v$V\" or .name==\"SocialPro $V\") | .id" | head -n1)
           if [ -z "$ID" ]; then
@@ -81,6 +81,29 @@ jobs:
 
       - name: Install
         run: npm ci --no-audit --no-fund
+
+      # The video editor's export engine: a self-contained ffmpeg (6.1.1, with H.264/AAC) bundled inside the app.
+      - name: Add ffmpeg for the video editor
+        shell: bash
+        run: |
+          set -e
+          mkdir -p src-tauri/binaries
+          REL=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1
+          get() { curl -fsSL --retry 4 --retry-delay 5 "$REL/ffmpeg-$1.gz" | gunzip > "$2"; chmod +x "$2"; }
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            get darwin-arm64 /tmp/ffmpeg-arm64
+            get darwin-x64 /tmp/ffmpeg-x64
+            # One per architecture (each half of the universal build looks for its own) plus the combined one.
+            cp /tmp/ffmpeg-arm64 src-tauri/binaries/ffmpeg-aarch64-apple-darwin
+            cp /tmp/ffmpeg-x64 src-tauri/binaries/ffmpeg-x86_64-apple-darwin
+            lipo -create /tmp/ffmpeg-arm64 /tmp/ffmpeg-x64 -output src-tauri/binaries/ffmpeg-universal-apple-darwin
+            chmod +x src-tauri/binaries/ffmpeg-universal-apple-darwin
+            lipo -info src-tauri/binaries/ffmpeg-universal-apple-darwin
+            src-tauri/binaries/ffmpeg-universal-apple-darwin -hide_banner -version | head -1
+          else
+            get win32-x64 src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe
+            src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe -hide_banner -version | head -1
+          fi
 
       - name: Build and upload
         id: tauri

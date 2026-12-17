@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { BarChart3, CalendarDays, ChevronRight, Flag, Hash, LayoutGrid, Layers, Lightbulb, PenLine, Shield, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, CalendarDays, Clapperboard, ChevronRight, Flag, Hash, LayoutGrid, Layers, Lightbulb, PenLine, Shield, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '@/context/app';
 import { cx, DesignedBy } from './ui';
@@ -9,6 +9,7 @@ export const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutGrid },
   { to: '/ideas', label: 'Ideas', icon: Lightbulb },
   { to: '/create', label: 'Create', icon: PenLine },
+  { to: '/editor', label: 'Video editor', icon: Clapperboard },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/campaigns', label: 'Campaigns', icon: Flag },
   { to: '/hashtags', label: 'Hashtags', icon: Hash },
@@ -19,11 +20,14 @@ export const NAV = [
 
 export function Sidebar() {
   const { trialDaysLeft, plan, user } = useApp();
-  const [open, setOpen] = useState<boolean>(() => localStorage.getItem('sp:sideOpen') !== 'false');
+  const [openPref, setOpen] = useState<boolean>(() => localStorage.getItem('sp:sideOpen') !== 'false');
   const loc = useLocation();
+  // Inside a video project the menu shrinks to icons, so the editor gets the room.
+  const inEditor = /^\/editor\/.+/.test(loc.pathname);
+  const open = openPref && !inEditor;
   const items = user?.isAdmin ? [...NAV, { to: '/admin', label: 'Admin', icon: Shield }] : NAV;
   const activeIndex = Math.max(0, items.findIndex((n) => (n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to))));
-  const toggle = () => { setOpen(!open); localStorage.setItem('sp:sideOpen', String(!open)); };
+  const toggle = () => { if (inEditor) return; setOpen(!openPref); localStorage.setItem('sp:sideOpen', String(!openPref)); };
 
   return (
     <nav aria-label="Main" className={cx('glass relative z-20 flex h-full flex-none flex-col gap-3.5 rounded-[30px] px-3 py-3.5 shadow-[0_20px_50px_rgba(0,0,0,.08)] transition-[width] duration-300', open ? 'w-[236px]' : 'w-[72px]')}>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ImagePlus, Loader2 } from 'lucide-react';
 import type { HashtagGroup, Idea, Platform, Post } from '@shared/types';
 import { PLATFORMS, charCount } from '@shared/platforms';
@@ -86,6 +86,14 @@ export default function Create() {
     setUploading(false);
   };
 
+  // A video handed over from the video editor ("Write a post for it").
+  const loc = useLocation();
+  useEffect(() => {
+    const f = (loc.state as { videoFile?: File } | null)?.videoFile;
+    if (f && brand) { void upload(f); nav('.', { replace: true, state: null }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.state, brand]);
+
   const sel = versions[pick];
 
   return (
@@ -99,7 +107,9 @@ export default function Create() {
           <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           <button type="button" onClick={() => fileRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void upload(f); }}
             className="relative grid aspect-[16/7] w-full place-items-center overflow-hidden rounded-[18px] border-[1.5px] border-dashed border-edge bg-tint/50 text-[13px] text-mute">
-            {media ? <img src={media.preview} alt="Uploaded media" className="absolute inset-0 h-full w-full object-cover" />
+            {media ? (/\.(mp4|mov|m4v|webm)$/i.test(media.path)
+              ? <video src={media.preview} muted loop autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
+              : <img src={media.preview} alt="Uploaded media" className="absolute inset-0 h-full w-full object-cover" />)
               : uploading ? <Loader2 className="animate-spin" /> : <span className="flex items-center gap-2"><ImagePlus className="h-4 w-4" />Drop an image or video and AI suggests a caption for it</span>}
           </button>
           {media && <button type="button" className="-mt-3 self-start text-xs text-mute underline" onClick={() => setMedia(null)}>Remove media</button>}

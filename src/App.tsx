@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Ideas from './pages/Ideas';
 import Create from './pages/Create';
+import Editor from './pages/Editor';
 import Calendar from './pages/Calendar';
 import Campaigns from './pages/Campaigns';
 import Hashtags from './pages/Hashtags';
@@ -24,6 +25,8 @@ function Gate() {
         <Route index element={<Dashboard />} />
         <Route path="ideas" element={<Ideas />} />
         <Route path="create" element={<Create />} />
+        <Route path="editor" element={<Editor />} />
+        <Route path="editor/:id" element={<Editor />} />
         <Route path="calendar" element={<Calendar />} />
         <Route path="campaigns" element={<Campaigns />} />
         <Route path="hashtags" element={<Hashtags />} />

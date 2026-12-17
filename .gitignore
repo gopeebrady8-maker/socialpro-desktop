@@ -8,6 +8,9 @@ supabase/.temp
 .DS_Store
 *.log
 
+# ffmpeg is downloaded during the build
+src-tauri/binaries/
+
 # Cloudflare upload tool scratch files
 .wrangler/
 website/.wrangler/

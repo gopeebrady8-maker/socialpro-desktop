@@ -70,9 +70,9 @@ With no `.env` file the app runs in **demo mode**: sample data for "Salt & Ember
 3. Copy `.env.example` to `.env` and fill in **Project URL** and **anon public key** (Project Settings → API).
 4. **Google login:** Supabase → Authentication → Providers → Google (add your Google OAuth client).
    Add `socialpro://auth-callback` to Authentication → URL Configuration → Redirect URLs.
-5. **AI:** get an Anthropic API key, then
+5. **AI (free):** get a free Google Gemini key at aistudio.google.com (no card), then
    ```bash
-   supabase secrets set ANTHROPIC_API_KEY=sk-ant-...      # optional: AI_MODEL=claude-sonnet-5-5
+   supabase secrets set GEMINI_API_KEY=...                # free tier; or ANTHROPIC_API_KEY=sk-ant-... (paid, used first unless AI_PROVIDER=gemini)
    supabase functions deploy ai
    supabase functions deploy send-invite
    supabase functions deploy delete-account
@@ -114,6 +114,28 @@ The app shows what's available and says so when a platform doesn't share somethi
 
 Platform APIs change often. If a metric stops coming through, check `supabase functions logs social-sync`
 and the metric lists in `supabase/functions/_shared/social.ts`.
+
+---
+
+## Video editor
+
+Cut, caption and resize videos inside SocialPro, then export an MP4 (Video editor in the menu).
+
+- **Timeline:** videos and photos play in order; drag to reorder, drag edges to trim, **S** splits at the playhead, ⌘Z / ⇧⌘Z undo and redo, ⌘D duplicates, ⌫ deletes, Space plays, ←/→ step one frame (Shift: one second), +/− zoom.
+- **Per clip:** speed (0.25×–3×), volume and mute, fill/fit framing, 8 colour filters, brightness/contrast/saturation, slow zoom on photos.
+- **Transitions:** dissolve, dip to black, flash, slide, slide up, wipe, circle and zoom (click the ⇄ dot between two clips).
+- **Text:** 8 styles (Bold, Boxed, Brand, Loud, Clean, Editorial, Note, Dark), colours, outline, box, size, alignment, pop/fade/rise animation; drag on the preview to position.
+- **Captions:** auto captions from speech, import/export `.srt`, caption styles, words per line, position.
+- **Audio:** music, voice-overs and sound effects with volume and fades; music is lowered automatically while your clips have sound.
+- **Formats:** 9:16, 1:1, 4:5, 16:9 with blur/black/white/brand background behind “fit” clips; export 720p, 1080p or 4K at 24/30/60 fps, plus a cover image.
+
+Projects are saved on the computer. Exports go to the Downloads folder. The export engine is ffmpeg 6.1 (static build from `eugeneware/ffmpeg-static`), downloaded and bundled by the GitHub build; nothing to install.
+
+**Auto captions** use Whisper speech-to-text through a Supabase function, free via Groq (console.groq.com):
+```bash
+supabase secrets set GROQ_API_KEY=gsk_...              # or OPENAI_API_KEY=sk-... (paid)
+supabase functions deploy transcribe
+```
 
 ---
 

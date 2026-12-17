@@ -26,7 +26,7 @@ export default function Settings() {
           {TABS.map(([k, l]) => (
             <button key={k} type="button" onClick={() => setParams({ tab: k })} className={cx('min-h-[46px] rounded-[14px] px-4 text-left text-sm', tab === k ? 'bg-fg font-semibold text-bg' : 'font-medium hover:bg-tint')}>{l}</button>
           ))}
-          <div className="mt-5 flex flex-col gap-1.5 rounded-[18px] border border-edge p-4 text-xs text-mute">SocialPro 0.1.0<DesignedBy /></div>
+          <div className="mt-5 flex flex-col gap-1.5 rounded-[18px] border border-edge p-4 text-xs text-mute">SocialPro {__APP_VERSION__}<DesignedBy /></div>
         </aside>
         <section className="flex min-w-0 flex-[4_1_700px] flex-col gap-4">
           {tab === 'billing' && (<>

@@ -36,6 +36,8 @@ export function Sidebar() {
         <ChevronRight className={cx('h-3 w-3 transition-transform', open && 'rotate-180')} strokeWidth={2.5} />
       </button>
 
+      {/* The menu scrolls on its own if the window is short, so the plan card and credit always stay visible */}
+      <div className={cx('-mx-1 min-h-0 flex-1 px-1', open && 'overflow-y-auto')}>
       <div className="relative flex flex-col gap-1">
         <div aria-hidden className="absolute inset-x-0 h-11 rounded-[14px] bg-fg transition-[top] duration-[400ms] [transition-timing-function:cubic-bezier(.3,1.4,.5,1)]" style={{ top: activeIndex * 48 }} />
         {items.map((n, i) => (
@@ -47,20 +49,19 @@ export function Sidebar() {
           </NavLink>
         ))}
       </div>
-
-      <div className="min-h-2 flex-1" />
+      </div>
       {open && (
-        <div className="relative flex flex-col gap-2 overflow-hidden rounded-[20px] bg-ink p-4 text-paper">
+        <div className="relative flex flex-none flex-col gap-2 overflow-hidden rounded-[20px] bg-ink p-4 text-paper [@media(max-height:760px)]:gap-1.5 [@media(max-height:760px)]:p-3">
           <div aria-hidden className="absolute -right-8 -top-8 h-[90px] w-[90px] animate-[spin_18s_linear_infinite] rounded-full border-[10px] border-cherry/60 border-r-transparent" />
           <div className="relative font-display text-base font-bold leading-tight">
             {trialDaysLeft != null ? <>{plan.name} trial<br />{trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left</> : <>{plan.name} plan</>}
           </div>
-          <div className="text-xs opacity-75">{plan.max_brands} brand{plan.max_brands > 1 ? 's' : ''} · {plan.ai_captions_per_month ?? 'Unlimited'} AI captions</div>
+          <div className="text-xs opacity-75 [@media(max-height:760px)]:hidden">{plan.max_brands} brand{plan.max_brands > 1 ? 's' : ''} · {plan.ai_captions_per_month ?? 'Unlimited'} AI captions</div>
           <NavLink to="/settings?tab=billing" className="rounded-xl bg-cherry py-2.5 text-center text-[13px] font-semibold text-white">Choose a plan</NavLink>
         </div>
       )}
 
-      <DesignedBy compact={!open} className="justify-center pb-0.5" />
+      <DesignedBy compact={!open} className="flex-none justify-center pb-0.5" />
     </nav>
   );
 }

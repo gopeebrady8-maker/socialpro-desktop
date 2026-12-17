@@ -15,3 +15,20 @@ const isWin = /Windows/i.test(navigator.userAgent);
 document.querySelectorAll('[data-os]').forEach((a) => {
   if ((a.dataset.os === 'win') === isWin) a.classList.add('btn-cherry'), a.classList.remove('btn-line');
 });
+
+// Direct download: start the file from our own /download/... address and show the install steps.
+(() => {
+  const banner = document.getElementById('dl-started');
+  if (!banner) return;
+  const start = (os) => {
+    const url = '/download/' + (os === 'windows' ? 'windows' : 'mac');
+    banner.hidden = false;
+    document.getElementById('dl-again').href = url;
+    const card = document.getElementById(os === 'windows' ? 'windows' : 'mac');
+    if (card) { card.classList.add('in', 'picked'); card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    return url;
+  };
+  const get = new URLSearchParams(location.search).get('get');
+  if (get === 'mac' || get === 'windows') setTimeout(() => { location.href = start(get); }, 350);
+  document.querySelectorAll('[data-get]').forEach((a) => a.addEventListener('click', () => start(a.dataset.get)));
+})();

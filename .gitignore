@@ -7,3 +7,7 @@ src-tauri/gen
 supabase/.temp
 .DS_Store
 *.log
+
+# Cloudflare upload tool scratch files
+.wrangler/
+website/.wrangler/

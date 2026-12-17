@@ -1,0 +1,4 @@
+# Direct downloads: always the newest release, no GitHub page in between.
+/download/mac           https://github.com/gopeebrady8-maker/socialpro-desktop/releases/latest/download/SocialPro-mac.dmg       302
+/download/windows       https://github.com/gopeebrady8-maker/socialpro-desktop/releases/latest/download/SocialPro-windows.exe   302
+/download/windows-msi   https://github.com/gopeebrady8-maker/socialpro-desktop/releases/latest/download/SocialPro-windows.msi   302

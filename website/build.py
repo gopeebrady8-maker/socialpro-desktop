@@ -48,7 +48,7 @@ def cta(eyebrow,title,extra=''):
     return f'''<section class="cta wrap reveal">
 <p class="eyebrow">{eyebrow}</p>
 <h2 class="display h2">{title}</h2>
-<div class="ctas"><a class="btn btn-line" data-os="mac" href="download.html#mac">{APPLE}Download for Mac</a><a class="btn btn-line" data-os="win" href="download.html#windows">{WIN}Download for Windows</a></div>
+<div class="ctas"><a class="btn btn-line" data-os="mac" href="download.html?get=mac">{APPLE}Download for Mac</a><a class="btn btn-line" data-os="win" href="download.html?get=windows">{WIN}Download for Windows</a></div>
 {extra}
 </section>
 '''
@@ -76,7 +76,7 @@ home=head('SocialPro – the AI social media planner for small businesses','Plan
 <div class="split">
 <div><p class="eyebrow">AI social media planner · Mac &amp; Windows</p><h1 class="display">Plan less.</h1>
 <p class="lede">Ideas, captions, a weekly calendar and real video stats for every brand you run. Built for small businesses, creators and agencies, wherever they are.</p>
-<div class="ctas"><a class="btn btn-line" data-os="mac" href="download.html#mac">{APPLE}Download for Mac</a><a class="btn btn-line" data-os="win" href="download.html#windows">{WIN}Download for Windows</a></div>
+<div class="ctas"><a class="btn btn-line" data-os="mac" href="download.html?get=mac">{APPLE}Download for Mac</a><a class="btn btn-line" data-os="win" href="download.html?get=windows">{WIN}Download for Windows</a></div>
 <p class="note">7-day free trial of Pro · No card needed</p></div>
 <div class="right display">Post <span class="serif">(more).</span></div>
 </div>
@@ -176,7 +176,7 @@ def dl(id,os,icon,file,req,steps,primary):
     st=''.join(f'<li>{s}</li>' for s in steps)
     return f'''<article id="{id}" class="plan {'hl' if primary else ''} reveal" style="gap:16px">
 <div style="display:flex;align-items:center;gap:12px"><span style="width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:{'rgba(255,255,255,.18)' if primary else 'var(--soft)'}">{icon}</span><div><div class="display" style="font-size:30px">{os}</div><div style="font-size:14px;opacity:.8">{req}</div></div></div>
-<a class="btn {'' if primary else 'btn-ink'}" href="{REL}">Download {file}</a>
+<a class="btn {'' if primary else 'btn-ink'}" href="/download/{id}" data-get="{id}">Download {file}</a>
 <ol style="margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px">{st}</ol>
 </article>'''
 download=head('Download SocialPro for Mac and Windows','Download SocialPro for macOS 13 or newer (Intel and Apple Silicon) or Windows 10 and 11. 7-day free trial.','download.html')+f'''
@@ -185,11 +185,12 @@ download=head('Download SocialPro for Mac and Windows','Download SocialPro for m
 <p class="lede">Free to download, with a 7-day free trial of Pro. The app updates itself whenever a new version is out.</p>
 </section>
 <section class="wrap" style="padding:30px 0 80px">
+<div id="dl-started" class="dl-started" role="status" aria-live="polite" hidden><b>Your download has started.</b> <span>Follow the steps below to install SocialPro.</span> <a id="dl-again" href="/download/mac">Didn’t start? Try again</a></div>
 <div class="plans">
 {dl('mac','Mac',APPLE.replace('18','28'),'for Mac (.dmg)','macOS 13 Ventura or newer · Intel and Apple Silicon',['Open the downloaded <b>.dmg</b> file.','Drag <b>SocialPro</b> into your Applications folder.','The first time, right-click SocialPro and choose <b>Open</b>, then <b>Open</b> again.','If your Mac still won’t open it, go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.'],True)}
-{dl('windows','Windows',WIN.replace('16','26'),'for Windows (.exe)','Windows 10 and 11 · 64-bit',['Open the downloaded <b>SocialPro_x64-setup.exe</b>.','If Windows shows “Windows protected your PC”, click <b>More info → Run anyway</b>.','SocialPro opens when it’s installed, and adds itself to the Start menu.'],False)}
+{dl('windows','Windows',WIN.replace('16','26'),'for Windows (.exe)','Windows 10 and 11 · 64-bit',['Open the downloaded <b>SocialPro-windows.exe</b>.','If Windows shows “Windows protected your PC”, click <b>More info → Run anyway</b>.','SocialPro opens when it’s installed, and adds itself to the Start menu.'],False)}
 </div>
-<p class="muted" style="text-align:center;font-size:14px;margin-top:22px">Prefer an .msi for company PCs? It’s on the same <a href="{REL}">downloads page</a>, along with every earlier version.</p>
+<p class="muted" style="text-align:center;font-size:14px;margin-top:22px">Installing on company PCs? <a href="/download/windows-msi" data-get="windows">Download the .msi installer</a> instead.</p>
 </section>
 <section class="wrap reveal" style="padding-bottom:60px">
 <div class="band">

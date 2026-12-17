@@ -202,3 +202,9 @@ footer nav a{text-decoration:none;color:var(--muted)}footer nav a:hover{color:va
 .plan .zar{font-size:13px;opacity:.7;margin-top:-6px}
 .cta .note{color:var(--muted);font-size:14px}
 .btn-cherry[aria-current=page]{box-shadow:0 0 0 3px rgba(225,29,72,.25)}
+
+.dl-started{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;margin:0 auto 22px;max-width:760px;padding:16px 22px;border-radius:20px;background:#fff;box-shadow:0 16px 40px rgba(0,0,0,.08);font-size:15px;text-align:center}
+.dl-started[hidden]{display:none}
+.dl-started b{color:var(--ink)}
+.dl-started a{color:var(--cherry);font-weight:600}
+.plan.picked{outline:3px solid var(--cherry);outline-offset:4px}

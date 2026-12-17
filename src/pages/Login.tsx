@@ -75,7 +75,7 @@ export default function Login() {
           <span className="font-display text-[19px] font-extrabold tracking-[-0.02em]">Social<span className="text-cherry-ink">Pro</span></span>
         </div>
         <div>
-          <h1 className="font-display text-[clamp(56px,7vw,92px)] font-extrabold leading-[.9] tracking-[-0.05em]">Plan less.<br />Post <span className="font-serif font-normal italic tracking-[-0.02em] text-cherry-ink">(more).</span></h1>
+          <h1 className="font-display text-[clamp(56px,7vw,92px)] font-extrabold leading-[.9] tracking-[-0.05em]">Welcome to<br />Social<span className="text-cherry-ink">Pro</span></h1>
           <p className="mt-6 max-w-[420px] text-[17px] leading-relaxed text-muted">Ideas, captions, a weekly calendar and results for every brand you run. Made for small businesses everywhere.</p>
         </div>
         <div className="flex items-center justify-between gap-4 text-[13px] text-muted">
@@ -94,7 +94,7 @@ export default function Login() {
             </div>
           ) : (<>
             <div>
-              <div className="font-display text-[30px] font-extrabold tracking-[-0.03em]">{mode === 'in' ? 'Welcome back' : 'Start your free trial'}</div>
+              <div className="font-display text-[30px] font-extrabold tracking-[-0.03em]">{mode === 'in' ? 'Sign in' : 'Start your free trial'}</div>
               <div className="mt-1.5 text-sm text-muted">{mode === 'in' ? 'Sign in to plan this week’s posts.' : '7 days of Pro, no card needed.'}</div>
             </div>
             <button type="button" onClick={google} className="flex min-h-12 items-center justify-center gap-2.5 rounded-[14px] border border-ink/15 bg-white/80 text-sm font-semibold">

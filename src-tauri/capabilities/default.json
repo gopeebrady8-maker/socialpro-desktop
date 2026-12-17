@@ -17,7 +17,17 @@
     "fs:allow-write-file",
     "fs:allow-download-write",
     "notification:default",
-    "opener:allow-open-url",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "mailto:*"
+        }
+      ]
+    },
     "os:allow-platform",
     "process:allow-restart",
     "updater:default",

@@ -61,7 +61,12 @@ export default function Login() {
       options: { redirectTo: isTauri ? 'socialpro://auth-callback' : window.location.origin, skipBrowserRedirect: true },
     });
     if (error) return setErr(error.message);
-    if (data.url) await openExternal(data.url); // the deep link brings the code back to the app
+    if (!data.url) return;
+    try {
+      await openExternal(data.url); // the deep link brings the code back to the app
+    } catch (e) {
+      setErr('Could not open your browser for Google sign-in. ' + (e instanceof Error ? e.message : String(e)));
+    }
   };
 
   return (

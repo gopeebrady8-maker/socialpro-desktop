@@ -4,13 +4,13 @@
  * to the playhead and to other edges.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Captions, Film, Image as ImageIcon, Music, Type, Mic, Zap, ArrowLeftRight } from 'lucide-react';
+import { Captions, Film, Image as ImageIcon, Music, Type, Mic, Zap, ArrowLeftRight, Layers } from 'lucide-react';
 import { cx } from '@/components/ui';
 import { useTime, type Clock } from './clock';
 import { mediaUrl } from './media';
 import { clipLen, fmtTime, layout, projectDuration, type EditorProject } from './types';
 
-export type Sel = { kind: 'clip' | 'text' | 'caption' | 'audio' | 'transition'; id: string } | null;
+export type Sel = { kind: 'clip' | 'text' | 'caption' | 'audio' | 'transition' | 'overlay'; id: string } | null;
 type Update = (fn: (p: EditorProject) => EditorProject, o?: { merge?: boolean }) => void;
 
 const LABEL_W = 44;
@@ -26,7 +26,7 @@ export function Timeline({ project, update, clock, selected, onSelect, pps, setP
 
   // Snap points: playhead, 0, every edge.
   const snaps = () => {
-    const pts = [0, clock.get(), ...lay.flatMap((l) => [l.start, l.end]), ...project.texts.flatMap((x) => [x.start, x.end]), ...project.captions.flatMap((x) => [x.start, x.end]), ...project.audio.flatMap((a) => [a.start, a.start + a.out - a.in])];
+    const pts = [0, clock.get(), ...lay.flatMap((l) => [l.start, l.end]), ...project.texts.flatMap((x) => [x.start, x.end]), ...project.captions.flatMap((x) => [x.start, x.end]), ...project.audio.flatMap((a) => [a.start, a.start + a.out - a.in]), ...project.overlays.flatMap((o) => [o.start, o.start + o.out - o.in])];
     return pts;
   };
   const snap = (v: number, skip: number[] = []) => {
@@ -99,6 +99,24 @@ export function Timeline({ project, update, clock, selected, onSelect, pps, setP
           ))}
         </Row>
 
+        {(project.overlays.length ? project.overlays : [null]).map((o, k) => (
+          <Row key={o?.id ?? 'no-ov'} icon={<Layers className="h-3.5 w-3.5" />} label={k === 0 ? 'Overlay' : ''}>
+            {o && (
+              <Block left={o.start * pps} width={(o.out - o.in) * pps} selected={sel('overlay', o.id)} tone="violet"
+                onPick={() => onSelect({ kind: 'overlay', id: o.id })}
+                onMove={(e) => startDrag(e, (dt) => update((p) => ({ ...p, overlays: p.overlays.map((y) => y.id !== o.id ? y : { ...y, start: Math.max(0, snap(o.start + dt, [o.start, o.start + o.out - o.in])) }) }), { merge: true }))}
+                onTrim={(side, e) => startDrag(e, (dt) => update((p) => ({ ...p, overlays: p.overlays.map((y) => {
+                  if (y.id !== o.id) return y;
+                  if (side === 'r') return { ...y, out: o.kind === 'image' ? Math.max(o.in + 0.3, o.out + dt) : Math.min(o.srcDuration || o.out + dt, Math.max(o.in + 0.3, o.out + dt)) };
+                  const d = o.kind === 'image' ? Math.max(-o.start, Math.min(o.out - o.in - 0.3, dt)) : Math.max(-o.in, Math.min(o.out - o.in - 0.3, dt));
+                  return o.kind === 'image' ? { ...y, start: o.start + d, out: o.out - d } : { ...y, in: o.in + d, start: Math.max(0, o.start + d) };
+                }) }), { merge: true }))}>
+                <span className="relative z-[1] flex items-center gap-1 truncate">{o.kind === 'image' ? <ImageIcon className="h-3 w-3 flex-none" /> : <Film className="h-3 w-3 flex-none" />}{o.name}</span>
+              </Block>
+            )}
+          </Row>
+        ))}
+
         <Row icon={<Film className="h-3.5 w-3.5" />} label="Video" tall>
           {project.clips.map((c, i) => {
             const l = lay[i];
@@ -130,6 +148,7 @@ export function Timeline({ project, update, clock, selected, onSelect, pps, setP
                 <Thumb clip={c} width={l.len * pps} />
                 <span className="relative z-[1] flex items-center gap-1 truncate rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                   {c.kind === 'image' ? <ImageIcon className="h-3 w-3 flex-none" /> : <Film className="h-3 w-3 flex-none" />}{c.name}
+                  {c.effect && c.effect !== 'none' && <span className="ml-1 rounded bg-white/20 px-1 text-[9px] uppercase">{c.effect}</span>}
                   {c.speed !== 1 && <span className="ml-1 flex items-center text-amber"><Zap className="h-3 w-3" />{c.speed}×</span>}
                 </span>
                 <span className="relative z-[1] mt-auto self-end rounded-md bg-black/45 px-1.5 text-[10px] text-white">{fmtTime(clipLen(c))}</span>
@@ -195,10 +214,10 @@ function Row({ icon, label, children, tall }: { icon: React.ReactNode; label: st
 }
 
 function Block({ left, width, selected, tone, tall, lifted, children, onPick, onMove, onTrim }: {
-  left: number; width: number; selected: boolean; tone: 'ink' | 'amber' | 'soft' | 'cherry'; tall?: boolean; lifted?: boolean; children: React.ReactNode;
+  left: number; width: number; selected: boolean; tone: 'ink' | 'amber' | 'soft' | 'cherry' | 'violet'; tall?: boolean; lifted?: boolean; children: React.ReactNode;
   onPick: () => void; onMove: (e: React.PointerEvent) => void; onTrim: (side: 'l' | 'r', e: React.PointerEvent) => void;
 }) {
-  const tones = { ink: 'bg-ink text-white', amber: 'bg-amber text-ink', soft: 'bg-tint text-fg border border-edge', cherry: 'bg-cherry/90 text-white' };
+  const tones = { ink: 'bg-ink text-white', amber: 'bg-amber text-ink', soft: 'bg-tint text-fg border border-edge', cherry: 'bg-cherry/90 text-white', violet: 'bg-[#7C3AED] text-white' };
   return (
     <div role="button" tabIndex={0} aria-pressed={selected}
       className={cx('group absolute top-1 bottom-1 flex overflow-hidden rounded-[10px] text-[11px] font-semibold', tall ? 'flex-col justify-between p-1.5' : 'items-center px-2.5', tones[tone],

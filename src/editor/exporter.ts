@@ -5,6 +5,7 @@
  */
 import { isTauri } from '@/lib/env';
 import { buildPlan, type OverlayFile } from './exportPlan';
+import { parseSilences } from './ops';
 import { renderOverlayPng } from './textRender';
 import { frameSize, projectDuration, type EditorProject } from './types';
 
@@ -76,7 +77,9 @@ export async function exportVideo(p: EditorProject, onProgress: (fraction: numbe
   let out = await join(await downloadDir(), `${safe}.mp4`);
   for (let k = 2; await exists(out); k++) out = await join(await downloadDir(), `${safe} ${k}.mp4`);
 
-  const plan = buildPlan(p, { overlays, clipHasAudio, out, brandColor });
+  const overlayHasAudio: boolean[] = [];
+  for (const o of p.overlays ?? []) overlayHasAudio.push(o.kind === 'video' && !o.muted ? await hasAudio(o.src) : false);
+  const plan = buildPlan(p, { overlays, clipHasAudio, overlayHasAudio, out, brandColor });
   const total = plan.duration || projectDuration(p);
   onProgress(0.06, 'Rendering');
   const r = await ffmpeg(plan.args, (line, stream) => {
@@ -108,7 +111,7 @@ export async function extractSpeech(p: EditorProject): Promise<Uint8Array> {
   const dir = await tempDir();
   const out = await join(dir, 'speech.mp3');
   // Render only the clips' own audio, in timeline order, so caption times line up with the edit.
-  const plan = buildPlan({ ...p, texts: [], captions: [], audio: [] }, { overlays: [], clipHasAudio: await Promise.all(p.clips.map((c) => (c.kind === 'video' ? hasAudio(c.src) : false))), out });
+  const plan = buildPlan({ ...p, texts: [], captions: [], audio: [], overlays: [] }, { overlays: [], clipHasAudio: await Promise.all(p.clips.map((c) => (c.kind === 'video' ? hasAudio(c.src) : false))), out });
   const args = speechArgs(plan.args, out, plan.duration);
   const r = await ffmpeg(args);
   if (r.code !== 0) throw new Error('Could not read the sound from your clips.');
@@ -122,4 +125,25 @@ export function speechArgs(full: string[], out: string, duration: number): strin
   args[fi + 1] = args[fi + 1].replace(/format=yuv420p\[vout\]/, "nullsink");
   args.push('-map', '[aout]', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '48k', '-t', String(duration), out);
   return args;
+}
+
+/**
+ * Find quiet parts of a video's sound (for "Remove silences"). Returns [start, end] pairs in source seconds.
+ * threshold in dB (e.g. -35), minimum silence length in seconds.
+ */
+export async function detectSilences(src: string, from: number, to: number, threshold = -35, min = 0.45): Promise<[number, number][]> {
+  if (!isTauri) throw new Error('Remove silences works in the SocialPro desktop app.');
+  const r = await ffmpeg(['-hide_banner', '-nostats', '-ss', String(from), '-t', String(Math.max(0.1, to - from)), '-i', src, '-vn', '-af', `silencedetect=noise=${threshold}dB:d=${min}`, '-f', 'null', '-']);
+  return parseSilences(r.stderr, from, to);
+}
+
+/** Save a voice-over recorded in the app to a file the editor and ffmpeg can read. Returns its path. */
+export async function saveRecording(bytes: Uint8Array, ext: string): Promise<string> {
+  const { appDataDir, join } = await import('@tauri-apps/api/path');
+  const { mkdir, writeFile } = await import('@tauri-apps/plugin-fs');
+  const dir = await join(await appDataDir(), 'recordings');
+  await mkdir(dir, { recursive: true });
+  const path = await join(dir, `voiceover-${Date.now()}.${ext}`);
+  await writeFile(path, bytes);
+  return path;
 }

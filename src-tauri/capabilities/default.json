@@ -35,6 +35,8 @@
     "fs:allow-appcache-write-recursive",
     "fs:allow-appcache-read-recursive",
     "fs:allow-download-read-recursive",
+    "fs:allow-appdata-write-recursive",
+    "fs:allow-appdata-read-recursive",
     "opener:allow-reveal-item-in-dir",
     "core:webview:default",
     {

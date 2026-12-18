@@ -6,14 +6,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import { usePlaying, useTime, type Clock } from './clock';
 import { mediaUrl } from './media';
 import { animState, drawText, type Box } from './textRender';
-import { cssFilter, frameSize, layout, type EditorProject } from './types';
+import { cssFilter, effectAt, frameSize, layout, type EditorProject } from './types';
 
 type Sel = { kind: string; id: string } | null;
 
-export function Player({ project, clock, selected, onSelect, onMoveText, brandColor }: {
+export function Player({ project, clock, selected, onSelect, onMoveText, onMoveOverlay, brandColor }: {
   project: EditorProject; clock: Clock; selected: Sel;
-  onSelect: (s: Sel) => void; onMoveText: (id: string, x: number, y: number) => void; brandColor: string;
+  onSelect: (s: Sel) => void; onMoveText: (id: string, x: number, y: number) => void;
+  onMoveOverlay: (id: string, patch: { x?: number; y?: number; w?: number }) => void; brandColor: string;
 }) {
+  const pipVids = useRef(new Map<string, HTMLVideoElement>());
+  const pipDrag = useRef(new Map<string, (e: React.PointerEvent, mode: 'move' | 'size') => void>());
   const t = useTime(clock);
   const playing = usePlaying(clock);
   const lay = useMemo(() => layout(project.clips), [project.clips]);
@@ -49,6 +52,16 @@ export function Player({ project, clock, selected, onSelect, onMoveText, brandCo
         if (Math.abs(el.currentTime - want) > 0.04) el.currentTime = want;
       }
     });
+    project.overlays.forEach((o) => {
+      const el = pipVids.current.get(o.id);
+      if (!el || o.kind !== 'video') return;
+      const local = t - o.start, on = local >= 0 && local < o.out - o.in;
+      el.muted = o.muted || !on; el.volume = Math.min(1, o.volume);
+      if (!on) { if (!el.paused) el.pause(); return; }
+      const want = o.in + local;
+      if (playing) { if (el.paused) void el.play().catch(() => {}); if (Math.abs(el.currentTime - want) > 0.3) el.currentTime = want; }
+      else { if (!el.paused) el.pause(); if (Math.abs(el.currentTime - want) > 0.04) el.currentTime = want; }
+    });
     project.audio.forEach((a) => {
       const el = auds.current.get(a.id);
       if (!el) return;
@@ -80,7 +93,7 @@ export function Player({ project, clock, selected, onSelect, onMoveText, brandCo
       ...project.texts.filter((x) => t >= x.start && t < x.end).map((x) => ({ id: x.id, text: x.text, style: x.style, x: x.x, y: x.y, start: x.start, end: x.end, anim: x.anim })),
     ];
     for (const o of items) {
-      const st = animState(o.anim, t - o.start, o.end - o.start);
+      const st = animState(playing ? o.anim : 'none', t - o.start, o.end - o.start);
       ctx.save();
       const cx = o.x * W, cy = (o.y + st.dy) * H;
       ctx.translate(cx, cy); ctx.scale(st.scale, st.scale); ctx.translate(-cx, -cy);
@@ -158,7 +171,10 @@ export function Player({ project, clock, selected, onSelect, onMoveText, brandCo
             const nl = lay[i + 1], k = (t - nl.start) / nl.overlap;
             opacity = Math.max(0, 1 - k * 2);
           }
-          const kb = c.kind === 'image' && c.kenBurns ? ` scale(${1 + 0.08 * Math.min(1, Math.max(0, (t - l.start) / l.len))})` : '';
+          const kk = Math.min(1, Math.max(0, (t - l.start) / l.len));
+          const fx = c.effect && c.effect !== 'none' ? effectAt(c.effect, kk, Math.max(0, t - l.start)) : null;
+          const kb = fx ? ` translate(${(fx.dx * 100).toFixed(2)}%, ${(fx.dy * 100).toFixed(2)}%) scale(${fx.z.toFixed(4)})`
+            : c.kind === 'image' && c.kenBurns ? ` scale(${1 + 0.08 * kk})` : '';
           const style: React.CSSProperties = { opacity, transform: (transform + kb) || undefined, filter: cssFilter(c), objectFit: c.fit === 'fill' ? 'cover' : 'contain', zIndex: i + 1 };
           return c.kind === 'video'
             ? <video key={c.id} ref={(el) => { if (el) vids.current.set(c.id, el); else vids.current.delete(c.id); }} src={mediaUrl(c.src)} preload="auto" playsInline
@@ -168,13 +184,60 @@ export function Player({ project, clock, selected, onSelect, onMoveText, brandCo
         {project.clips.length > 1 && curClip && project.clips[curClip.i].transition.type === 'fadewhite' && lay[curClip.i].overlap > 0 && t < lay[curClip.i].start + lay[curClip.i].overlap && (
           <div aria-hidden className="absolute inset-0 z-[80] bg-white" style={{ opacity: 1 - Math.abs(((t - lay[curClip.i].start) / lay[curClip.i].overlap) * 2 - 1) }} />
         )}
+        {project.overlays.map((o, k) => {
+          const local = t - o.start, len = o.out - o.in;
+          const on = local >= 0 && local < len;
+          const near = local > -2 && local < len + 1;
+          if (!near) return null;
+          const pop = o.anim === 'none' || !playing ? 1 : Math.min(1, Math.max(0, local / (o.anim === 'pop' ? 0.15 : 0.3)));
+          const isSel = selected?.kind === 'overlay' && selected.id === o.id;
+          const style: React.CSSProperties = {
+            left: `${(o.x - o.w / 2) * 100}%`, width: `${o.w * 100}%`, aspectRatio: String(o.aspect || 1),
+            top: `calc(${o.y * 100}% - ${(o.w / 2) * (FW / FH) / (o.aspect || 1) * 100}%)`,
+            opacity: on ? o.opacity * pop : 0, zIndex: 60 + k, borderRadius: o.round ? '8%' : 0,
+            transform: o.anim === 'pop' ? `scale(${0.85 + 0.15 * pop})` : o.anim === 'slideup' ? `translateY(${(1 - pop) * 20}%)` : undefined,
+            outline: isSel ? '2px dashed #E11D48' : undefined, outlineOffset: 4,
+          };
+          const drag = (e: React.PointerEvent, mode: 'move' | 'size') => {
+            e.stopPropagation(); onSelect({ kind: 'overlay', id: o.id });
+            const r = wrap.current!.getBoundingClientRect();
+            const x0 = e.clientX, y0 = e.clientY, ox = o.x, oy = o.y, ow = o.w;
+            const mv = (ev: PointerEvent) => {
+              const dx = (ev.clientX - x0) / r.width, dy = (ev.clientY - y0) / r.height;
+              if (mode === 'move') {
+                const snap = (v: number) => (Math.abs(v - 0.5) < 0.015 ? 0.5 : v);
+                onMoveOverlay(o.id, { x: snap(Math.max(0, Math.min(1, ox + dx))), y: snap(Math.max(0, Math.min(1, oy + dy))) });
+              } else onMoveOverlay(o.id, { w: Math.max(0.08, Math.min(1, ow + dx * 2)) });
+            };
+            const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+            window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+          };
+          pipDrag.current.set(o.id, drag);
+          return (
+            <div key={o.id} data-pip={o.id} className="absolute touch-none" style={{ ...style, pointerEvents: on ? 'auto' : 'none' }} onPointerDown={(e) => drag(e, 'move')}>
+              <div className="h-full w-full overflow-hidden" style={{ borderRadius: o.round ? '8%' : 0 }}>
+                {o.kind === 'video'
+                  ? <video ref={(el) => { if (el) pipVids.current.set(o.id, el); else pipVids.current.delete(o.id); }} src={mediaUrl(o.src)} preload="auto" playsInline className="h-full w-full object-cover" />
+                  : <img src={mediaUrl(o.src)} alt="" draggable={false} className="h-full w-full object-cover" />}
+              </div>
+              {isSel && <span aria-label="Resize" data-pip-size={o.id} onPointerDown={(e) => drag(e, 'size')} className="absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize rounded-full border-2 border-white bg-cherry" />}
+            </div>
+          );
+        })}
         {project.audio.map((a) => (
           <audio key={a.id} ref={(el) => { if (el) auds.current.set(a.id, el); else auds.current.delete(a.id); }} src={mediaUrl(a.src)} preload="auto" />
         ))}
         <canvas ref={overlay} className="absolute inset-0 z-[90] h-full w-full touch-none"
           onPointerDown={(e) => {
             const h = hit(e);
-            if (!h.id) { onSelect(null); return; }
+            if (!h.id) {
+              // Not on text: maybe on a picture-in-picture layer underneath.
+              const els = document.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[];
+              const sizeEl = els.find((el) => el.dataset?.pipSize);
+              const under = sizeEl?.dataset.pipSize ?? els.map((el) => el.closest?.('[data-pip]')?.getAttribute('data-pip')).find(Boolean);
+              if (under && pipDrag.current.get(under)) { pipDrag.current.get(under)!(e, sizeEl ? 'size' : 'move'); return; }
+              onSelect(null); return;
+            }
             const isCap = h.id.startsWith('cap:');
             onSelect(isCap ? { kind: 'caption', id: h.id.slice(4) } : { kind: 'text', id: h.id });
             if (isCap) return;

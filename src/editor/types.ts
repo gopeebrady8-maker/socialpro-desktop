@@ -10,6 +10,8 @@ export type Background = 'blur' | 'black' | 'white' | 'brand';
 export type TransitionType = 'none' | 'fade' | 'fadeblack' | 'fadewhite' | 'slideleft' | 'slideup' | 'wipeleft' | 'circleopen' | 'zoomin';
 export type TextAnim = 'none' | 'fade' | 'slideup' | 'pop';
 export type FilterPreset = 'none' | 'vivid' | 'warm' | 'cool' | 'mono' | 'fade' | 'punch' | 'film';
+/** Camera-style motion on a clip (CapCut-style). */
+export type Effect = 'none' | 'zoomin' | 'zoomout' | 'punch' | 'shake' | 'pulse';
 
 export interface Adjust { brightness: number; contrast: number; saturation: number } // -1…1, 0 = unchanged
 
@@ -29,6 +31,7 @@ export interface Clip {
   adjust: Adjust;
   transition: { type: TransitionType; duration: number }; // into THIS clip from the one before
   kenBurns: boolean;    // slow zoom (images)
+  effect?: Effect;      // motion effect
   width?: number; height?: number;
 }
 
@@ -56,6 +59,23 @@ export interface TextItem {
 
 export interface Caption { id: string; start: number; end: number; text: string }
 
+/** Picture-in-picture: a video, photo or logo laid over the main video. */
+export interface OverlayItem {
+  id: string;
+  kind: 'video' | 'image';
+  src: string; name: string;
+  srcDuration: number;
+  start: number;          // timeline position
+  in: number; out: number; // part of the source used (images: 0 … on-screen length)
+  x: number; y: number;   // centre, 0…1 of the frame
+  w: number;              // width as a share of the frame width (0.05…1)
+  aspect: number;         // source width / height
+  opacity: number;        // 0…1
+  round: boolean;         // rounded corners
+  muted: boolean; volume: number;
+  anim: TextAnim;
+}
+
 export interface AudioItem {
   id: string;
   src: string; name: string;
@@ -75,6 +95,7 @@ export interface EditorProject {
   clips: Clip[];
   texts: TextItem[];
   captions: Caption[];
+  overlays: OverlayItem[];
   captionStyle: TextStyle & { y: number; maxWords: number };
   audio: AudioItem[];
   duckMusic: boolean;        // lower music while clips have their own sound
@@ -129,7 +150,7 @@ export function projectDuration(p: EditorProject): number {
   const l = layout(p.clips);
   const v = l.length ? l[l.length - 1].end : 0;
   const t = Math.max(0, ...p.texts.map((x) => x.end), ...p.captions.map((x) => x.end));
-  const a = Math.max(0, ...p.audio.map((x) => x.start + (x.out - x.in)));
+  const a = Math.max(0, ...p.audio.map((x) => x.start + (x.out - x.in)), ...(p.overlays ?? []).map((o) => o.start + (o.out - o.in)));
   return Math.max(v, p.clips.length ? 0 : Math.max(t, a), 0);
 }
 
@@ -188,7 +209,7 @@ export const CAPTION_PRESETS = TEXT_PRESETS.filter((p) => ['bold', 'box', 'brand
 export function newProject(name = 'Untitled video'): EditorProject {
   const now = new Date().toISOString();
   return {
-    id: uid(), name, aspect: '9:16', background: 'blur', clips: [], texts: [], captions: [],
+    id: uid(), name, aspect: '9:16', background: 'blur', clips: [], texts: [], captions: [], overlays: [],
     captionStyle: { ...TEXT_PRESETS[0].style, size: 6.5, y: 0.72, maxWords: 4 },
     audio: [], duckMusic: true, quality: '1080p', fps: 30, cover: 0, createdAt: now, updatedAt: now,
   };
@@ -198,7 +219,7 @@ export function newClip(kind: Clip['kind'], src: string, name: string, srcDurati
   return {
     id: uid(), kind, src, name, srcDuration, in: 0, out: kind === 'image' ? 4 : srcDuration, speed: 1, volume: 1, muted: false,
     fit: 'fill', filter: 'none', adjust: { brightness: 0, contrast: 0, saturation: 0 }, transition: { type: 'none', duration: 0.5 },
-    kenBurns: kind === 'image', ...size,
+    kenBurns: kind === 'image', effect: 'none', ...size,
   };
 }
 
@@ -211,3 +232,39 @@ export const fmtTime = (s: number, frac = true) => {
   const m = Math.floor(s / 60), r = s - m * 60;
   return `${m}:${(frac ? r.toFixed(1) : Math.floor(r).toString()).padStart(frac ? 4 : 2, '0')}`;
 };
+
+export const EFFECTS: { id: Effect; label: string; note: string }[] = [
+  { id: 'none', label: 'None', note: '' },
+  { id: 'zoomin', label: 'Zoom in', note: 'Slow push in' },
+  { id: 'zoomout', label: 'Zoom out', note: 'Slow pull back' },
+  { id: 'punch', label: 'Punch', note: 'Quick zoom hit at the start' },
+  { id: 'pulse', label: 'Pulse', note: 'Beat-style bounce' },
+  { id: 'shake', label: 'Shake', note: 'Camera shake' },
+];
+
+/** Zoom and offset for a motion effect at k (0…1 through the clip) or local time s. Same maths in preview and export. */
+export function effectAt(e: Effect | undefined, k: number, s: number): { z: number; dx: number; dy: number } {
+  switch (e) {
+    case 'zoomin': return { z: 1 + 0.12 * k, dx: 0, dy: 0 };
+    case 'zoomout': return { z: 1.12 - 0.12 * k, dx: 0, dy: 0 };
+    case 'punch': return { z: 1 + 0.18 * Math.max(0, 1 - s / 0.35), dx: 0, dy: 0 };
+    case 'pulse': return { z: 1 + 0.05 * Math.abs(Math.sin(s * Math.PI * 2)), dx: 0, dy: 0 };
+    case 'shake': return { z: 1.06, dx: 0.012 * Math.sin(s * 47), dy: 0.012 * Math.sin(s * 59 + 1) };
+    default: return { z: 1, dx: 0, dy: 0 };
+  }
+}
+
+export function newOverlay(kind: OverlayItem['kind'], src: string, name: string, srcDuration: number, start: number, aspect: number, opts: Partial<OverlayItem> = {}): OverlayItem {
+  return {
+    id: uid(), kind, src, name, srcDuration, start, in: 0, out: kind === 'image' ? 4 : Math.max(0.5, srcDuration),
+    x: 0.72, y: 0.28, w: 0.4, aspect: aspect || 1, opacity: 1, round: true, muted: false, volume: 1, anim: 'pop', ...opts,
+  };
+}
+
+/** Projects saved by older versions miss newer fields. */
+export function normalise(p: EditorProject): EditorProject {
+  return { ...p, overlays: p.overlays ?? [], clips: p.clips.map((c) => ({ ...c, effect: c.effect ?? 'none' })) };
+}
+
+/** Emoji stickers offered in the Text panel. */
+export const STICKERS = ['🔥', '😂', '😍', '🤯', '👀', '💯', '✨', '🎉', '❤️', '👏', '🙌', '👇', '👉', '✅', '❌', '⭐', '💸', '📍', '🚀', '😎', '🤔', '😭', '🍕', '☕'];

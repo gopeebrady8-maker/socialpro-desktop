@@ -1,13 +1,13 @@
 /** Editor state with undo/redo, plus saving projects on this computer. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, set } from 'idb-keyval';
-import type { EditorProject } from './types';
+import { normalise, type EditorProject } from './types';
 
 const KEY = 'sp:editor:projects';
 
 export async function listProjects(): Promise<EditorProject[]> {
   const all = ((await get(KEY)) as EditorProject[] | undefined) ?? [];
-  return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return all.map(normalise).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 export async function saveProject(p: EditorProject) {
   const all = ((await get(KEY)) as EditorProject[] | undefined) ?? [];

@@ -2,7 +2,7 @@
  * Turns an editor project into one ffmpeg command (pure function, no I/O, so it can be tested anywhere).
  * Inputs: the clips, then the audio tracks, then one transparent PNG per text overlay/caption.
  */
-import { clipLen, combinedAdjust, FILTERS, frameSize, layout, transLen, type EditorProject } from './types';
+import { clipLen, combinedAdjust, FILTERS, frameSize, layout, transLen, type EditorProject, type Effect } from './types';
 
 export interface OverlayFile { path: string; start: number; end: number; anim: string }
 export interface Plan { args: string[]; duration: number; width: number; height: number }
@@ -18,7 +18,21 @@ function atempo(speed: number): string[] {
   return out;
 }
 
-export function buildPlan(p: EditorProject, opts: { overlays: OverlayFile[]; clipHasAudio: boolean[]; out: string; brandColor?: string }): Plan {
+/** ffmpeg zoompan expressions matching effectAt() in types.ts (on = output frame number). */
+function effectZoom(e: Effect | undefined, frames: number, fps: number): { z: string; x: string; y: string } | null {
+  const s = `(on/${fps})`, k = `(on/${Math.max(1, frames)})`;
+  const cx = "iw/2-(iw/zoom/2)", cy = "ih/2-(ih/zoom/2)";
+  switch (e) {
+    case 'zoomin': return { z: `1+0.12*${k}`, x: cx, y: cy };
+    case 'zoomout': return { z: `1.12-0.12*${k}`, x: cx, y: cy };
+    case 'punch': return { z: `1+0.18*max(0\\,1-${s}/0.35)`, x: cx, y: cy };
+    case 'pulse': return { z: `1+0.05*abs(sin(${s}*PI*2))`, x: cx, y: cy };
+    case 'shake': return { z: '1.06', x: `${cx}+iw*0.012*sin(${s}*47)`, y: `${cy}+ih*0.012*sin(${s}*59+1)` };
+    default: return null;
+  }
+}
+
+export function buildPlan(p: EditorProject, opts: { overlays: OverlayFile[]; clipHasAudio: boolean[]; overlayHasAudio?: boolean[]; out: string; brandColor?: string }): Plan {
   if (!p.clips.length) throw new Error('Add at least one video or photo to export.');
   const { w: W, h: H } = frameSize(p.aspect, p.quality);
   const fps = p.fps;
@@ -36,6 +50,12 @@ export function buildPlan(p: EditorProject, opts: { overlays: OverlayFile[]; cli
   p.audio.forEach((a) => args.push('-ss', n(a.in), '-t', n(a.out - a.in), '-i', a.src));
   const ovBase = audioBase + p.audio.length;
   opts.overlays.forEach((o) => args.push('-loop', '1', '-framerate', String(fps), '-t', n(Math.min(total, o.end) + 0.1), '-i', o.path));
+  const pips = (p.overlays ?? []).filter((o) => o.start < total && o.out > o.in);
+  const pipBase = ovBase + opts.overlays.length;
+  pips.forEach((o) => {
+    if (o.kind === 'video') args.push('-ss', n(o.in), '-t', n(o.out - o.in), '-i', o.src);
+    else args.push('-loop', '1', '-framerate', String(fps), '-t', n(o.out - o.in), '-i', o.src);
+  });
 
   const bgColor = p.background === 'white' ? 'white' : p.background === 'brand' ? (opts.brandColor ?? '#E11D48').replace('#', '0x') : 'black';
 
@@ -60,9 +80,9 @@ export function buildPlan(p: EditorProject, opts: { overlays: OverlayFile[]; cli
       chain = `[bg${i}][fg${i}]overlay=(W-w)/2:(H-h)/2`;
     } else chain = `${pre},${fit},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${bgColor}`;
     const frames = Math.max(1, Math.round(len * fps));
-    const kb = c.kind === 'image' && c.kenBurns
-      ? `,scale=${W * 2}:${H * 2},zoompan=z='1+0.08*on/${frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${fps}` : '';
-    f.push(`${chain}${kb}${colour ? ',' + colour : ''},trim=duration=${n(len)},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[v${i}]`);
+    const fx = effectZoom(c.effect, frames, fps) ?? (c.kind === 'image' && c.kenBurns ? { z: `1+0.08*on/${frames}`, x: 'iw/2-(iw/zoom/2)', y: 'ih/2-(ih/zoom/2)' } : null);
+    const kb = fx ? `,scale=${W * 2}:${H * 2},zoompan=z='${fx.z}':x='${fx.x}':y='${fx.y}':d=1:s=${W}x${H}:fps=${fps}` : '';
+    f.push(`${chain}${kb}${colour ? ',' + colour : ''},trim=duration=${n(len)},setpts=PTS-STARTPTS,format=yuv420p,setsar=1,settb=AVTB[v${i}]`);
 
     // audio
     if (c.kind === 'video' && opts.clipHasAudio[i] && !c.muted && c.volume > 0) {
@@ -84,6 +104,30 @@ export function buildPlan(p: EditorProject, opts: { overlays: OverlayFile[]; cli
     }
     cv = nv; ca = na; L = L + clipLen(p.clips[i]) - d;
   }
+
+  // ---- picture-in-picture (under the text)
+  const pipAudio: string[] = [];
+  pips.forEach((o, k) => {
+    const idx = pipBase + k;
+    const len = o.out - o.in;
+    const pw = Math.max(2, Math.round((W * o.w) / 2) * 2);
+    const ph = Math.max(2, Math.round(pw / (o.aspect || 1) / 2) * 2);
+    const r = Math.round(Math.min(pw, ph) * 0.08);
+    const round = o.round && r > 1
+      ? `,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gt(hypot(max(0\\,abs(X-W/2)-(W/2-${r}))\\,max(0\\,abs(Y-H/2)-(H/2-${r})))\\,${r})\\,0\\,alpha(X,Y))'` : '';
+    const fadeIn = o.anim === 'none' ? '' : `,fade=t=in:st=0:d=${o.anim === 'pop' ? 0.15 : 0.3}:alpha=1`;
+    const op = o.opacity < 1 ? `,colorchannelmixer=aa=${n(o.opacity)}` : '';
+    f.push(`[${idx}:v]setpts=PTS-STARTPTS,fps=${fps},scale=${pw}:${ph},format=rgba${round}${op}${fadeIn},trim=duration=${n(len)},setpts=PTS+${n(o.start)}/TB[pip${k}]`);
+    const s = n(o.start), e = n(Math.min(o.start + len, L));
+    const x = n(o.x * W - pw / 2, 1), y = n(o.y * H - ph / 2, 1);
+    f.push(`[${cv}][pip${k}]overlay=x=${x}:y=${y}:enable='between(t,${s},${e})':eof_action=pass[pv${k}]`);
+    cv = `pv${k}`;
+    if (o.kind === 'video' && !o.muted && o.volume > 0 && opts.overlayHasAudio?.[(p.overlays ?? []).indexOf(o)]) {
+      const ms = Math.round(o.start * 1000);
+      f.push(`[${idx}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${n(o.volume)},atrim=duration=${n(len)},adelay=${ms}|${ms}[pa${k}]`);
+      pipAudio.push(`[pa${k}]`);
+    }
+  });
 
   // ---- text and captions on top
   opts.overlays.forEach((o, k) => {
@@ -119,7 +163,7 @@ export function buildPlan(p: EditorProject, opts: { overlays: OverlayFile[]; cli
       mixIns.push('[musd]');
     } else mixIns.push(mus);
   }
-  mixIns.push(...other);
+  mixIns.push(...other, ...pipAudio);
   if (mixIns.length) f.push(`${mainAudio}${mixIns.join('')}amix=inputs=${mixIns.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[aout]`);
   else f.push(`${mainAudio}anull[aout]`);
 

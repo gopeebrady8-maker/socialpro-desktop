@@ -1,33 +1,99 @@
 /** Left-hand panel: add media, text styles, captions and audio. */
-import { useState } from 'react';
-import { Captions as CapIcon, Download, FileUp, Film, Mic, Music, Plus, Sparkles, Trash2, Type, Upload, Wand2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AudioLines, Captions as CapIcon, Download, FileUp, Film, Layers, Mic, Music, Plus, Scissors, Smile, Sparkles, Square, Trash2, Type, Upload, Wand2, Zap } from 'lucide-react';
 import { Button, cx } from '@/components/ui';
 import { DEMO_MODE, isTauri } from '@/lib/env';
 import { saveFile } from '@/lib/desktop';
 import type { Clock } from './clock';
 import { chunkWords, fromSrt, toSrt, transcribe } from './captions';
-import { extractSpeech } from './exporter';
-import { pickMedia } from './media';
+import { detectSilences, extractSpeech, saveRecording } from './exporter';
+import { fromPaths, pickMedia, type Imported } from './media';
 import { fontStack } from './textRender';
-import { addMedia } from './ops';
+import { addMedia, addOverlays, cutSilences } from './ops';
 import { Chip, ColorRow, Slider } from './Inspector';
-import { CAPTION_PRESETS, fmtTime, newText, TEXT_PRESETS, uid, type EditorProject } from './types';
+import { CAPTION_PRESETS, EFFECTS, effectAt, fmtTime, newText, STICKERS, TEXT_PRESETS, uid, type EditorProject } from './types';
 import type { Sel } from './Timeline';
 
 type Update = (fn: (p: EditorProject) => EditorProject, o?: { merge?: boolean }) => void;
-export type Tab = 'media' | 'text' | 'captions' | 'audio';
+export type Tab = 'media' | 'text' | 'effects' | 'captions' | 'audio';
 
 export const TABS: { id: Tab; label: string; icon: typeof Film }[] = [
   { id: 'media', label: 'Media', icon: Film },
   { id: 'text', label: 'Text', icon: Type },
+  { id: 'effects', label: 'Effects', icon: Zap },
   { id: 'captions', label: 'Captions', icon: CapIcon },
   { id: 'audio', label: 'Audio', icon: Music },
 ];
 
-export function Panels({ tab, project, update, clock, setSel, toast, brandColor }: {
-  tab: Tab; project: EditorProject; update: Update; clock: Clock; setSel: (s: Sel) => void; toast: (m: string, tone?: 'ok' | 'error') => void; brandColor: string;
+export function Panels({ tab, project, update, clock, sel, setSel, toast, brandColor }: {
+  tab: Tab; project: EditorProject; update: Update; clock: Clock; sel: Sel; setSel: (s: Sel) => void; toast: (m: string, tone?: 'ok' | 'error') => void; brandColor: string;
 }) {
   const [busy, setBusy] = useState('');
+  const [rec, setRec] = useState<{ start: number; since: number } | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+
+  const addLayer = async () => {
+    const items = await pickMedia(['video', 'image']);
+    if (!items.length) return;
+    let ids: string[] = [];
+    update((p) => { const r = addOverlays(p, items, clock.get()); ids = r.ids; return r.project; });
+    setTimeout(() => ids[0] && setSel({ kind: 'overlay', id: ids[0] }), 0);
+    toast(`Added ${items.length} overlay${items.length > 1 ? 's' : ''}. Drag it on the preview to move it, and the corner dot to resize.`);
+  };
+
+  const removeSilences = async (all: boolean) => {
+    if (!isTauri) return toast('Remove silences works in the desktop app.', 'error');
+    const targets = project.clips.filter((c) => c.kind === 'video' && (all || (sel?.kind === 'clip' && sel.id === c.id)));
+    if (!targets.length) return toast(all ? 'Add a video with talking first.' : 'Select a video clip on the timeline first.', 'error');
+    setBusy('silence');
+    try {
+      let removed = 0;
+      const found: { id: string; s: [number, number][] }[] = [];
+      for (const c of targets) found.push({ id: c.id, s: await detectSilences(c.src, c.in, c.out) });
+      update((p) => {
+        let next = p;
+        for (const f of found) { const r = cutSilences(next, f.id, f.s); next = r.project; removed += r.removed; }
+        return next;
+      });
+      setTimeout(() => toast(removed > 0.2 ? `Removed ${removed.toFixed(1)}s of silence. ⌘Z to undo.` : 'No long pauses found.'), 0);
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not check the sound.', 'error'); }
+    setBusy('');
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) ?? '';
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const chunks: Blob[] = [];
+      const start = clock.get();
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        clock.pause();
+        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
+        try {
+          let item: Imported[];
+          if (isTauri) item = await fromPaths([await saveRecording(new Uint8Array(await blob.arrayBuffer()), ext)]);
+          else { const url = URL.createObjectURL(blob); item = [{ kind: 'audio', src: url, name: 'Voice-over', duration: 0 }]; }
+          const dur = (Date.now() - startedAt) / 1000;
+          const it = item.map((m) => ({ ...m, name: `Voice-over ${fmtTime(start, false)}`, duration: m.duration || dur }));
+          update((p) => addMedia(p, it, start, 'voice'));
+          toast('Voice-over added. Music will dip under your voice.');
+        } catch (e) { toast(e instanceof Error ? e.message : 'Could not save the recording.', 'error'); }
+        setRec(null);
+      };
+      const startedAt = Date.now();
+      mr.start(250);
+      recorder.current = mr;
+      setRec({ start, since: startedAt });
+      if (project.clips.length) clock.play();
+    } catch {
+      toast('SocialPro could not use your microphone. Allow microphone access for SocialPro in your system settings and try again.', 'error');
+    }
+  };
+  const stopRecording = () => { recorder.current?.stop(); recorder.current = null; };
 
   const importMedia = async (kinds: ('video' | 'image' | 'audio')[], role: 'music' | 'voice' | 'sfx' = 'music') => {
     const items = await pickMedia(kinds);
@@ -44,6 +110,10 @@ export function Panels({ tab, project, update, clock, setSel, toast, brandColor 
           <Upload className="h-6 w-6 text-accent" />
           <span className="text-sm font-semibold">Add videos and photos</span>
           <span className="text-xs text-mute">Or drop files anywhere on the editor</span>
+        </button>
+        <button type="button" onClick={addLayer} className="flex items-center gap-3 rounded-[18px] border border-edge p-3 text-left hover:bg-tint">
+          <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-[#7C3AED] text-white"><Layers className="h-5 w-5" /></span>
+          <span><span className="block text-sm font-semibold">Add overlay</span><span className="block text-xs text-mute">Picture-in-picture: a video, photo or PNG on top of your video</span></span>
         </button>
         <div className="flex flex-col gap-1.5">
           {project.clips.map((c, i) => (
@@ -76,7 +146,44 @@ export function Panels({ tab, project, update, clock, setSel, toast, brandColor 
             </button>
           ))}
         </div>
+        <div className="mt-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-mute"><Smile className="h-3.5 w-3.5" />Stickers</div>
+        <div className="grid grid-cols-6 gap-1">
+          {STICKERS.map((e) => (
+            <button key={e} type="button" aria-label={`Add ${e} sticker`} className="grid h-10 place-items-center rounded-xl text-2xl transition hover:scale-110 hover:bg-tint" onClick={() => {
+              const t = newText(clock.get(), 'clean', e);
+              t.style = { ...t.style, size: 20, shadow: false };
+              t.x = 0.5; t.y = 0.45; t.anim = 'pop';
+              update((x) => ({ ...x, texts: [...x.texts, t] }));
+              setSel({ kind: 'text', id: t.id });
+            }}>{e}</button>
+          ))}
+        </div>
         <p className="text-xs text-mute">Hook ideas: “Wait for the end”, “3 things nobody tells you”, “POV:”, “Save this for later”.</p>
+      </Section>
+    );
+  }
+
+  if (tab === 'effects') {
+    const clip = sel?.kind === 'clip' ? project.clips.find((c) => c.id === sel.id) : undefined;
+    return (
+      <Section title="Effects" sub={clip ? `Motion for “${clip.name}”.` : 'Select a clip on the timeline, then pick an effect.'}>
+        <div className="grid grid-cols-2 gap-2">
+          {EFFECTS.map((fx) => (
+            <button key={fx.id} type="button" disabled={!clip}
+              onClick={() => clip && update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clip.id ? { ...c, effect: fx.id } : c)) }))}
+              className={cx('group flex flex-col items-start gap-1.5 rounded-[16px] border p-2 text-left disabled:opacity-40', clip?.effect === fx.id || (!clip?.effect && fx.id === 'none' && clip) ? 'border-cherry ring-2 ring-cherry/30' : 'border-edge hover:bg-tint')}>
+              <EffectThumb id={fx.id} />
+              <span className="text-xs font-bold">{fx.label}</span>
+              {fx.note && <span className="text-[10px] leading-tight text-mute">{fx.note}</span>}
+            </button>
+          ))}
+        </div>
+        {clip && <button type="button" className="text-left text-xs font-semibold text-accent underline" onClick={() => update((p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, effect: clip.effect ?? 'none' })) }))}>Use this effect on every clip</button>}
+
+        <div className="mt-2 text-[11px] font-bold uppercase tracking-wide text-mute">Smart cut</div>
+        <Button variant="primary" icon={<Scissors className="h-4 w-4" />} loading={busy === 'silence'} onClick={() => removeSilences(true)}>Remove silences</Button>
+        <Button size="sm" disabled={!clip || clip.kind !== 'video' || busy === 'silence'} onClick={() => removeSilences(false)}>Only the selected clip</Button>
+        <p className="text-xs text-mute">Cuts the pauses out of talking videos so they feel fast, like a jump-cut edit. You can undo with ⌘Z.</p>
       </Section>
     );
   }
@@ -159,10 +266,32 @@ export function Panels({ tab, project, update, clock, setSel, toast, brandColor 
 
   return (
     <Section title="Audio" sub="Music, voice-overs and sound effects. Music fades in and out automatically.">
+      {rec ? (
+        <button type="button" onClick={stopRecording} className="flex items-center gap-3 rounded-[18px] bg-cherry p-3 text-left text-white">
+          <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-white/20"><Square className="h-4 w-4 fill-current" /></span>
+          <span><span className="flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 animate-pulse rounded-full bg-white" />Recording… tap to stop</span><span className="block text-xs opacity-80"><RecTimer since={rec.since} /></span></span>
+        </button>
+      ) : (
+        <AudioBtn icon={<Mic className="h-5 w-5" />} title="Record voice-over" note="Talk over your video from the playhead. Headphones help." onClick={startRecording} />
+      )}
+      <div className="mt-1 text-[11px] font-bold uppercase tracking-wide text-mute">Import audio</div>
       <div className="grid gap-2">
-        <AudioBtn icon={<Music className="h-5 w-5" />} title="Add music" note="Trimmed to your video's length" onClick={() => importMedia(['audio'], 'music')} />
-        <AudioBtn icon={<Mic className="h-5 w-5" />} title="Add a voice-over" note="Placed at the playhead" onClick={() => importMedia(['audio'], 'voice')} />
-        <AudioBtn icon={<Sparkles className="h-5 w-5" />} title="Add a sound effect" note="Whoosh, pop, ding…" onClick={() => importMedia(['audio'], 'sfx')} />
+        <AudioBtn icon={<Music className="h-5 w-5" />} title="Music" note="MP3, M4A, WAV… trimmed to your video" onClick={() => importMedia(['audio'], 'music')} />
+        <AudioBtn icon={<Upload className="h-5 w-5" />} title="Voice-over file" note="Placed at the playhead" onClick={() => importMedia(['audio'], 'voice')} />
+        <AudioBtn icon={<Sparkles className="h-5 w-5" />} title="Sound effect" note="Whoosh, pop, ding…" onClick={() => importMedia(['audio'], 'sfx')} />
+        <AudioBtn icon={<AudioLines className="h-5 w-5" />} title="Extract sound from a video" note="Use the audio of any video file" onClick={async () => {
+          let items = await pickMedia(['video']);
+          if (!items.length) return;
+          if (isTauri) {
+            const { hasAudio } = await import('./exporter');
+            const ok = await Promise.all(items.map((m) => hasAudio(m.src)));
+            if (ok.some((x) => !x)) toast('One of those videos has no sound, so it was skipped.', 'error');
+            items = items.filter((_, i) => ok[i]);
+            if (!items.length) return;
+          }
+          update((p) => addMedia(p, items.map((m) => ({ ...m, kind: 'audio' as const, name: `Sound · ${m.name}` })), clock.get(), 'music'));
+          toast('Sound added to your audio track.');
+        }} />
       </div>
       <p className="text-xs text-mute">Use music you have the rights to. Instagram and TikTok can mute videos that use copyrighted songs.</p>
       {project.audio.map((a) => (
@@ -185,5 +314,34 @@ function AudioBtn({ icon, title, note, onClick }: { icon: React.ReactNode; title
       <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-cherry text-white">{icon}</span>
       <span><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-mute">{note}</span></span>
     </button>
+  );
+}
+
+function RecTimer({ since }: { since: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(i); }, []);
+  const s = (Date.now() - since) / 1000;
+  return <>{fmtTime(s, false)}</>;
+}
+
+/** Small animated preview of a motion effect. */
+function EffectThumb({ id }: { id: (typeof EFFECTS)[number]['id'] }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const raf = useRef(0);
+  const run = () => {
+    const t0 = performance.now();
+    const step = () => {
+      const s = ((performance.now() - t0) / 1000) % 1.6;
+      const fx = effectAt(id, s / 1.6, s);
+      if (ref.current) ref.current.style.transform = `translate(${fx.dx * 300}%, ${fx.dy * 300}%) scale(${1 + (fx.z - 1) * 1.6})`;
+      raf.current = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(raf.current); step();
+  };
+  const stop = () => { cancelAnimationFrame(raf.current); if (ref.current) ref.current.style.transform = ''; };
+  return (
+    <span className="relative block h-14 w-full overflow-hidden rounded-xl bg-[#1B1C20]" onMouseEnter={run} onMouseLeave={stop}>
+      <span ref={ref} className="absolute inset-0 bg-[radial-gradient(circle_at_35%_40%,#F5A524,transparent_45%),radial-gradient(circle_at_70%_65%,#E11D48,transparent_50%),linear-gradient(135deg,#3B82F6,#111)]" />
+    </span>
   );
 }

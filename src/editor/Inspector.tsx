@@ -3,7 +3,7 @@ import { Copy, Scissors, Trash2, Volume2, VolumeX, AlignLeft, AlignCenter, Align
 import { cx, Input, Select, Textarea, Toggle } from '@/components/ui';
 import type { Clock } from './clock';
 import { FONTS, fontStack } from './textRender';
-import { ASPECTS, clipLen, FILTERS, fmtTime, TEXT_PRESETS, TRANSITIONS, type Clip, type EditorProject, type FilterPreset, type TextItem, type TextStyle } from './types';
+import { ASPECTS, clipLen, EFFECTS, FILTERS, fmtTime, TEXT_PRESETS, TRANSITIONS, type Clip, type EditorProject, type FilterPreset, type OverlayItem, type TextItem, type TextStyle } from './types';
 import type { Sel } from './Timeline';
 
 type Update = (fn: (p: EditorProject) => EditorProject, o?: { merge?: boolean }) => void;
@@ -18,6 +18,7 @@ export function Inspector({ project, update, sel, setSel, clock, onSplit, onDupl
   const text = sel?.kind === 'text' ? project.texts.find((x) => x.id === sel.id) : undefined;
   const cap = sel?.kind === 'caption' ? project.captions.find((x) => x.id === sel.id) : undefined;
   const audio = sel?.kind === 'audio' ? project.audio.find((x) => x.id === sel.id) : undefined;
+  const ov = sel?.kind === 'overlay' ? project.overlays.find((x) => x.id === sel.id) : undefined;
 
   const setClip = (patch: Partial<Clip>, merge = false) => update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clip!.id ? { ...c, ...patch } : c)) }), { merge });
   const setText = (patch: Partial<TextItem>, merge = false) => update((p) => ({ ...p, texts: p.texts.map((x) => (x.id === text!.id ? { ...x, ...patch } : x)) }), { merge });
@@ -72,6 +73,10 @@ export function Inspector({ project, update, sel, setSel, clock, onSplit, onDupl
         <div className="grid grid-cols-2 gap-1.5">
           <Chip on={clip.fit === 'fill'} onClick={() => setClip({ fit: 'fill' })}>Fill (crop)</Chip>
           <Chip on={clip.fit === 'fit'} onClick={() => setClip({ fit: 'fit' })}>Fit (show all)</Chip>
+        </div>
+        <Label>Motion effect</Label>
+        <div className="grid grid-cols-3 gap-1.5">
+          {EFFECTS.map((fx) => <Chip key={fx.id} on={(clip.effect ?? 'none') === fx.id} onClick={() => setClip({ effect: fx.id })}>{fx.label}</Chip>)}
         </div>
         {clip.kind === 'image' && <Toggle checked={clip.kenBurns} onChange={(v) => setClip({ kenBurns: v })} label="Slow zoom" note="Gentle movement on photos" />}
         <Label>Filter</Label>
@@ -140,6 +145,36 @@ export function Inspector({ project, update, sel, setSel, clock, onSplit, onDupl
         <Textarea rows={2} value={cap.text} onChange={(e) => update((p) => ({ ...p, captions: p.captions.map((x) => (x.id === cap.id ? { ...x, text: e.target.value } : x)) }), { merge: true })} aria-label="Caption text" />
         <TimeRow start={cap.start} end={cap.end} clock={clock} onChange={(s, e) => update((p) => ({ ...p, captions: p.captions.map((x) => (x.id === cap.id ? { ...x, start: s, end: e } : x)) }))} />
         <p className="text-xs text-mute">The look and position of all captions is set in the <b>Captions</b> panel on the left.</p>
+      </Panel>
+    );
+  }
+
+  if (ov) {
+    const setO = (patch: Partial<OverlayItem>, merge = false) => update((p) => ({ ...p, overlays: p.overlays.map((o) => (o.id === ov.id ? { ...o, ...patch } : o)) }), { merge });
+    return (
+      <Panel title="Overlay" sub={ov.name} actions={actions()}>
+        <p className="text-xs text-mute">Drag it on the preview to move it. Drag the red corner dot to resize.</p>
+        <Slider label="Size" value={ov.w} min={0.08} max={1} step={0.01} fmt={(v) => Math.round(v * 100) + '%'} onChange={(v) => setO({ w: v }, true)} />
+        <Slider label="Opacity" value={ov.opacity} min={0.1} max={1} step={0.01} fmt={(v) => Math.round(v * 100) + '%'} onChange={(v) => setO({ opacity: v }, true)} />
+        <Label>Position</Label>
+        <div className="grid grid-cols-3 gap-1.5">
+          {([['Top left', 0.28, 0.2], ['Top right', 0.72, 0.2], ['Centre', 0.5, 0.5], ['Bottom left', 0.28, 0.8], ['Bottom right', 0.72, 0.8], ['Full', 0.5, 0.5]] as const).map(([l, x, y]) => (
+            <Chip key={l} on={Math.abs(ov.x - x) < 0.02 && Math.abs(ov.y - y) < 0.02 && (l === 'Full') === (ov.w > 0.99)} onClick={() => setO(l === 'Full' ? { x, y, w: 1, round: false } : { x, y, w: ov.w > 0.99 ? 0.4 : ov.w })}>{l}</Chip>
+          ))}
+        </div>
+        <Toggle checked={ov.round} onChange={(v) => setO({ round: v })} label="Rounded corners" />
+        {ov.kind === 'video' && (
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label={ov.muted ? 'Unmute' : 'Mute'} onClick={() => setO({ muted: !ov.muted })} className="grid h-9 w-9 flex-none place-items-center rounded-full bg-tint">{ov.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}</button>
+            <div className="flex-1"><Slider label="Volume" value={ov.volume} min={0} max={2} step={0.05} fmt={(v) => Math.round(v * 100) + '%'} onChange={(v) => setO({ volume: v, muted: false }, true)} /></div>
+          </div>
+        )}
+        {ov.kind === 'image' && <Slider label="Show for" value={ov.out - ov.in} min={0.3} max={60} step={0.1} fmt={(v) => v.toFixed(1) + 's'} onChange={(v) => setO({ out: ov.in + v }, true)} />}
+        <Label>Animation</Label>
+        <div className="grid grid-cols-4 gap-1.5">
+          {([['none', 'None'], ['pop', 'Pop'], ['fade', 'Fade'], ['slideup', 'Rise']] as const).map(([v, l]) => <Chip key={v} on={ov.anim === v} onClick={() => setO({ anim: v })}>{l}</Chip>)}
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-xs"><Stat label="Starts" value={fmtTime(ov.start)} /><Stat label="Length" value={fmtTime(ov.out - ov.in)} /></div>
       </Panel>
     );
   }

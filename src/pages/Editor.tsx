@@ -225,12 +225,13 @@ function Workspace({ initial }: { initial: EditorProject }) {
               </button>
             ))}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4"><Panels tab={tab} project={project} update={update} clock={clock} setSel={setSel} toast={toast} brandColor={brandColor} /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4"><Panels tab={tab} project={project} update={update} clock={clock} sel={sel} setSel={setSel} toast={toast} brandColor={brandColor} /></div>
         </div>
 
         <div className="flex min-h-0 flex-col gap-2 rounded-[22px] bg-[#18191C] p-3">
           <div className="min-h-0 flex-1"><Player project={project} clock={clock} selected={sel} onSelect={(s) => setSel(s as Sel)} brandColor={brandColor}
-            onMoveText={(id, x, y) => update((p) => ({ ...p, texts: p.texts.map((t) => (t.id === id ? { ...t, x, y } : t)) }), { merge: true })} /></div>
+            onMoveText={(id, x, y) => update((p) => ({ ...p, texts: p.texts.map((t) => (t.id === id ? { ...t, x, y } : t)) }), { merge: true })}
+            onMoveOverlay={(id, patch) => update((p) => ({ ...p, overlays: p.overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)) }), { merge: true })} /></div>
           <Transport clock={clock} duration={duration}
             left={<>
               <DarkBtn label="Split at playhead (S)" onClick={doSplit}><Scissors className="h-4 w-4" /></DarkBtn>

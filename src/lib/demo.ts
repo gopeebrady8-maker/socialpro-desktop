@@ -37,7 +37,7 @@ export function demoData() {
     P({ platform: 'facebook', scheduled_at: at(1, 12, 30), title: 'How we pack a beach picnic', status: 'draft', post_type: 'value tip',
         caption: 'Heading to the beach this weekend? Here is how we pack a picnic that survives the Toti sun.' }),
     P({ platform: 'tiktok', scheduled_at: at(2, 18), title: 'Kitchen prep at 5am', status: 'idea', post_type: 'behind the scenes' }),
-    P({ platform: 'linkedin', scheduled_at: at(3, 8), title: 'Thandi’s 5-star review', status: 'ready', post_type: 'testimonial', caption: '“I drive from Durban for this breakfast.” Thank you, Thandi.' }),
+    P({ platform: 'facebook', scheduled_at: at(3, 8), title: 'Thandi’s 5-star review', status: 'ready', post_type: 'testimonial', caption: '“I drive from Durban for this breakfast.” Thank you, Thandi.' }),
     P({ platform: 'instagram', scheduled_at: at(4, 17), title: 'Festive menu is live', status: 'draft', post_type: 'promo', campaign_id: campaign.id, campaign_stage: 'launch',
         caption: 'It’s here. The festive menu is on from today. Book your table, link in bio.' }),
     P({ platform: 'tiktok', scheduled_at: at(-5, 18), title: '5am kitchen prep', status: 'posted', post_type: 'behind the scenes' }),

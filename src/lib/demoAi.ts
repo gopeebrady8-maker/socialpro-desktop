@@ -14,7 +14,7 @@ export function demoAi(name: string, b: Record<string, any>): unknown {
         { title: 'Heritage of the café', body: 'Two regulars who met here share what the place means to them.', platform: 'facebook', goal: 'awareness', format: 'Story post', moment: 'Day of Reconciliation', suggested_date: null },
         { title: 'Payday brunch combo', body: 'Plate it on camera, price on screen at second three.', platform: 'instagram', goal: 'sales', format: 'Reel', moment: 'Payday weekend', suggested_date: null },
         { title: '5am bake, part 2', body: 'Follow-up to your top video: from dough to first customer.', platform: 'tiktok', goal: 'engagement', format: 'Video', moment: null, suggested_date: null },
-        { title: 'Why locals pick us', body: 'Owner’s note on sourcing from South Coast suppliers.', platform: 'linkedin', goal: 'awareness', format: 'Text post', moment: null, suggested_date: null },
+        { title: 'Why locals pick us', body: 'Owner’s note on sourcing from South Coast suppliers.', platform: 'facebook', goal: 'awareness', format: 'Text post', moment: null, suggested_date: null },
         { title: 'Back to School breakfast deal', body: 'Coffee and muffin for parents after drop-off.', platform: 'instagram', goal: 'launch', format: 'Reel', moment: 'Back to School', suggested_date: null },
       ] };
     case 'captions':

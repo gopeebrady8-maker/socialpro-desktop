@@ -41,7 +41,7 @@ export default function Ideas() {
       <Card className="flex flex-wrap items-end gap-[18px] p-5">
         <div className="flex flex-col gap-2"><span className="text-xs font-semibold text-mute">Platform</span>
           <div className="flex flex-wrap gap-1.5"><Pill active={plat === 'all'} onClick={() => setPlat('all')}>All</Pill>
-            {(Object.keys(PLATFORMS) as Platform[]).filter((p) => p !== 'youtube').map((p) => <Pill key={p} active={plat === p} onClick={() => setPlat(p)}>{PLATFORMS[p].label}</Pill>)}</div></div>
+            {(Object.keys(PLATFORMS) as Platform[]).filter((p) => p !== 'youtube' && p !== 'podcast' && p !== 'linkedin').map((p) => <Pill key={p} active={plat === p} onClick={() => setPlat(p)}>{PLATFORMS[p].label}</Pill>)}</div></div>
         <div className="flex flex-col gap-2"><span className="text-xs font-semibold text-mute">Goal</span>
           <div className="flex flex-wrap gap-1.5"><Pill active={goal === 'all'} onClick={() => setGoal('all')}>All</Pill>
             {GOALS.map((g) => <Pill key={g} active={goal === g} onClick={() => setGoal(g)} className="capitalize">{g}</Pill>)}</div></div>

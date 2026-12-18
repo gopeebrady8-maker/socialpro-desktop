@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
   const caller = await getCaller(req);
   if (!caller) return errorJson('AUTH', 'Please sign in again.', 401);
-  if (!(await roleOn(body.brand_id, caller.user.id))) return errorJson('FORBIDDEN', 'Not your brand.', 403);
+  if (typeof body.brand_id !== 'string' || !(await roleOn(body.brand_id, caller.user.id))) return errorJson('FORBIDDEN', 'Not your brand.', 403);
   const { data: accs } = await admin.from('social_accounts').select('id').eq('brand_id', body.brand_id);
   const results = [];
   for (const a of accs ?? []) results.push({ id: a.id, ...(await syncAccount(a.id)) });

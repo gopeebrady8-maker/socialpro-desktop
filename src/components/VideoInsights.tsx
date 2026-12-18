@@ -8,25 +8,31 @@ import { useTable } from '@/lib/store';
 import { ai, ApiError, callFn } from '@/lib/api';
 import { onDeepLink, openExternal } from '@/lib/desktop';
 import { DEMO_MODE } from '@/lib/env';
-import { Accent, Button, Card, cx, Empty, H2, num, PlatformBadge, Segmented, Spinner } from './ui';
+import { Accent, Button, Card, cx, Empty, Field, H2, Input, Modal, num, Pill, PlatformBadge, Segmented, Spinner } from './ui';
 
-const CONNECTABLE: Platform[] = ['instagram', 'tiktok', 'facebook', 'youtube', 'linkedin'];
+const CONNECTABLE: Platform[] = ['instagram', 'tiktok', 'youtube', 'facebook', 'podcast'];
+
+const SETUP_HINT: Partial<Record<Platform, string>> = {
+  podcast: 'Paste your podcast’s RSS link. Episodes load straight away; RSS doesn’t include play counts.',
+};
 
 export function ConnectedAccounts() {
   const { brand, toast } = useApp();
   const accounts = useTable<SocialAccount>('social_accounts', brand?.id);
   const [busy, setBusy] = useState<string | null>(null);
+  const [rssOpen, setRssOpen] = useState(false);
+  const [rss, setRss] = useState('');
 
   useEffect(() => {
     let off = () => {};
-    void onDeepLink((url) => { if (url.startsWith('socialpro://connected')) { void accounts.refresh(); toast('Account connected'); } }).then((f) => (off = f));
+    void onDeepLink((url) => { if (url.startsWith('socialpro://connected')) { void accounts.refresh(); toast('Account connected. Loading your videos…'); } }).then((f) => (off = f));
     return () => off();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const connect = async (platform: Platform) => {
     if (!brand) return;
-    if (platform === 'linkedin') return toast('LinkedIn stats need LinkedIn to approve SocialPro first. Coming soon.', 'error');
+    if (platform === 'podcast' && !DEMO_MODE) { setRssOpen(true); return; }
     setBusy(platform);
     try {
       if (DEMO_MODE) {
@@ -36,69 +42,137 @@ export function ConnectedAccounts() {
         const { url } = await callFn<{ url: string }>('social-connect', { brand_id: brand.id, platform });
         await openExternal(url);
         toast('Finish connecting in your browser, then come back here.');
-        // poll for a few minutes in case the deep link doesn't fire (e.g. dev builds)
+        // keep checking for a few minutes in case the "Back to SocialPro" link isn't clicked
         let n = 0; const t = setInterval(() => { void accounts.refresh(); if (++n > 30) clearInterval(t); }, 6000);
       }
+    } catch (e) { toast(friendly((e as ApiError).message, platform), 'error'); }
+    setBusy(null);
+  };
+
+  const addPodcast = async () => {
+    if (!brand) return;
+    setBusy('podcast');
+    try {
+      const r = await callFn<{ episodes: number }>('social-connect', { brand_id: brand.id, platform: 'podcast', feed_url: rss.trim() });
+      await accounts.refresh();
+      toast(`Podcast connected · ${r.episodes} episode${r.episodes === 1 ? '' : 's'} loaded`);
+      setRssOpen(false); setRss('');
     } catch (e) { toast((e as ApiError).message, 'error'); }
     setBusy(null);
+  };
+
+  const disconnect = async (acc: SocialAccount) => {
+    if (!window.confirm(`Disconnect ${acc.display_name ?? acc.handle ?? PLATFORMS[acc.platform].label}? Its videos are removed from SocialPro (nothing changes on ${PLATFORMS[acc.platform].label}).`)) return;
+    await accounts.remove(acc.id);
+    toast('Disconnected');
   };
 
   return (
     <Card className="p-5">
       <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
         <H2 className="text-xl">Connected accounts</H2>
-        <span className="text-xs text-mute">Read-only access to stats. Instagram needs a Business or Creator account.</span>
+        <span className="text-xs text-mute">Read-only: SocialPro can read your stats but never posts or deletes. Instagram needs a Business or Creator account.</span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
-        {CONNECTABLE.map((p) => {
-          const acc = accounts.rows.find((a) => a.platform === p);
-          const on = acc && acc.status !== 'revoked';
-          return (
-            <div key={p} className={cx('flex flex-col gap-3 rounded-[18px] border border-edge p-3.5', !on && 'bg-tint')}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3">
+        {CONNECTABLE.flatMap((p) => {
+          const accs = accounts.rows.filter((a) => a.platform === p && a.status !== 'revoked');
+          const cards = accs.map((acc) => (
+            <div key={acc.id} className="flex flex-col gap-3 rounded-[18px] border border-edge p-3.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="relative flex-none">
+                  {acc.avatar_url ? <img src={acc.avatar_url} alt="" className="h-10 w-10 rounded-xl object-cover" referrerPolicy="no-referrer" /> : <PlatformBadge platform={p} size="md" />}
+                  {acc.avatar_url && <span className="absolute -bottom-1 -right-1"><PlatformBadge platform={p} /></span>}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">{acc.display_name ?? acc.handle ?? PLATFORMS[p].label}</div>
+                  <div className="truncate text-xs text-mute">
+                    {acc.status === 'connected' ? `${acc.handle && acc.handle !== acc.display_name ? acc.handle + ' · ' : ''}synced ${acc.last_synced_at ? formatDistanceToNow(new Date(acc.last_synced_at)) + ' ago' : 'now…'}` : acc.status === 'expired' ? 'Reconnect needed' : 'Sync problem: try Refresh stats'}
+                  </div>
+                </div>
+              </div>
+              {(acc.followers != null || acc.posts_count != null || acc.total_views != null || acc.total_likes != null) && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  {acc.followers != null && <span><b className="text-sm">{num(acc.followers)}</b> <span className="text-mute">{p === 'youtube' ? 'subscribers' : 'followers'}</span></span>}
+                  {acc.posts_count != null && <span><b className="text-sm">{num(acc.posts_count)}</b> <span className="text-mute">{p === 'podcast' ? 'episodes' : 'posts'}</span></span>}
+                  {acc.total_views != null && <span><b className="text-sm">{num(acc.total_views)}</b> <span className="text-mute">views</span></span>}
+                  {acc.total_likes != null && <span><b className="text-sm">{num(acc.total_likes)}</b> <span className="text-mute">likes</span></span>}
+                </div>
+              )}
+              <div className="mt-auto flex gap-2">
+                {acc.status === 'connected' || p === 'podcast'
+                  ? <Button size="sm" variant="outline" className="flex-1" onClick={() => disconnect(acc)}>Disconnect</Button>
+                  : <Button size="sm" variant="primary" className="flex-1" loading={busy === p} onClick={() => connect(p)}>Reconnect</Button>}
+                {acc.profile_url && <Button size="sm" variant="ghost" aria-label="Open profile" icon={<ExternalLink className="h-3.5 w-3.5" />} onClick={() => openExternal(acc.profile_url!)} />}
+              </div>
+            </div>
+          ));
+          const add = (
+            <div key={p + '-add'} className={cx('flex flex-col gap-3 rounded-[18px] border border-edge p-3.5', 'bg-tint')}>
               <div className="flex min-w-0 items-center gap-3">
                 <PlatformBadge platform={p} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{PLATFORMS[p].label}</div>
-                  <div className="truncate text-xs text-mute">
-                    {on ? `${acc!.handle ?? ''} · ${acc!.status === 'connected' ? `synced ${acc!.last_synced_at ? formatDistanceToNow(new Date(acc!.last_synced_at)) + ' ago' : 'soon'}` : acc!.status === 'expired' ? 'reconnect needed' : 'sync problem'}` : 'Connect to pull video stats'}
-                  </div>
+                  <div className="line-clamp-2 text-xs text-mute">{SETUP_HINT[p] ?? (accs.length ? 'Connect another account' : 'Connect to load all your videos and stats')}</div>
                 </div>
               </div>
-              {on ? (
-                acc!.status === 'connected'
-                  ? <Button size="sm" variant="outline" className="w-full" onClick={() => accounts.remove(acc!.id)}>Disconnect</Button>
-                  : <Button size="sm" variant="primary" className="w-full" loading={busy === p} onClick={() => connect(p)}>Reconnect</Button>
-              ) : <Button size="sm" variant="primary" className="w-full" loading={busy === p} onClick={() => connect(p)}>Connect</Button>}
+              <Button size="sm" variant={accs.length ? 'outline' : 'primary'} className="mt-auto w-full" loading={busy === p} onClick={() => connect(p)}>{accs.length ? 'Add another' : p === 'podcast' ? 'Add podcast' : 'Connect'}</Button>
             </div>
           );
+          return accs.length && p !== 'facebook' && p !== 'podcast' ? cards : [...cards, add];
         })}
       </div>
+
+      <Modal open={rssOpen} onClose={() => setRssOpen(false)} title="Add your podcast">
+        <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); if (rss.trim()) void addPodcast(); }}>
+          <Field label="RSS feed link"><Input autoFocus inputMode="url" placeholder="https://anchor.fm/s/…/podcast/rss" value={rss} onChange={(e) => setRss(e.target.value)} /></Field>
+          <p className="text-xs leading-relaxed text-mute">Where to find it: Spotify for Creators → Settings → Availability → RSS feed. Apple Podcasts Connect, Buzzsprout, Podbean and others show it in their settings too.</p>
+          <div className="flex justify-end gap-2"><Button type="button" onClick={() => setRssOpen(false)}>Cancel</Button><Button type="submit" variant="primary" loading={busy === 'podcast'} disabled={!rss.trim().startsWith('https://')}>Add podcast</Button></div>
+        </form>
+      </Modal>
     </Card>
   );
 }
 
-const RANGES = [{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }] as const;
+/** Turn server errors into a next step the person can act on. */
+function friendly(msg: string, p: Platform) {
+  if (/NOT_CONFIGURED|missing secret/i.test(msg)) return `${PLATFORMS[p].label} isn’t switched on yet. Add its keys in Supabase (see the setup guide), then try again.`;
+  return msg;
+}
+
+const RANGES = [{ value: 'all', label: 'All time' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: '365', label: '12 months' }] as const;
+const PAGE = 60;
+const dur = (sec: number) => { const t = Math.round(sec); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 
 export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
   const { brand, toast, plan } = useApp();
   const videos = useTable<Video>('videos', brand?.id, { orderBy: 'views', ascending: false });
   const posts = useTable<Post>('posts', brand?.id);
-  const [range, setRange] = useState<'7' | '30' | '90'>('30');
+  const [range, setRange] = useState<(typeof RANGES)[number]['value']>('all');
+  const [plat, setPlat] = useState<Platform | 'all'>('all');
+  const [q, setQ] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const [sort, setSort] = useState<'views' | 'newest'>('views');
   const [selId, setSelId] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Record<string, VideoAnalysis>>({});
   const [loadingAi, setLoadingAi] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [added, setAdded] = useState<Record<string, boolean>>({});
 
+  const platformsHere = useMemo(() => [...new Set(videos.rows.map((v) => v.platform))], [videos.rows]);
   const list = useMemo(() => {
-    const from = Date.now() - Number(range) * 86400000;
-    return videos.rows.filter((v) => !v.published_at || new Date(v.published_at).getTime() >= from);
-  }, [videos.rows, range]);
+    const from = range === 'all' ? 0 : Date.now() - Number(range) * 86400000;
+    const needle = q.trim().toLowerCase();
+    const out = videos.rows.filter((v) => (range === 'all' || !v.published_at || new Date(v.published_at).getTime() >= from)
+      && (plat === 'all' || v.platform === plat) && (!needle || (v.title ?? '').toLowerCase().includes(needle)));
+    return sort === 'newest' ? [...out].sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? '')) : out;
+  }, [videos.rows, range, plat, q, sort]);
+  useEffect(() => setShown(PAGE), [range, plat, q, sort]);
+  const totals = useMemo(() => list.reduce((t, v) => ({ views: t.views + (v.views ?? 0), likes: t.likes + (v.likes ?? 0), comments: t.comments + (v.comments ?? 0) }), { views: 0, likes: 0, comments: 0 }), [list]);
   const sel = list.find((v) => v.id === selId) ?? list[0];
   const a = sel ? analysis[sel.id] ?? sel.ai_analysis : null;
 
   useEffect(() => {
-    if (!sel || a || !plan.analytics) return;
+    if (!sel || a || !plan.analytics || sel.platform === 'podcast') return;
     setLoadingAi(true);
     ai<VideoAnalysis>('video_insights', brand!.id, { video_id: sel.id })
       .then((r) => setAnalysis((m) => ({ ...m, [sel.id]: r })))
@@ -109,7 +183,13 @@ export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
 
   const sync = async () => {
     setSyncing(true);
-    try { await callFn('social-sync', { brand_id: brand!.id }); await videos.refresh(); toast('Stats updated'); }
+    try {
+      const r = await callFn<{ results: { synced: number; error?: string }[] }>('social-sync', { brand_id: brand!.id });
+      await videos.refresh();
+      const n = (r.results ?? []).reduce((t, x) => t + (x.synced ?? 0), 0);
+      const bad = (r.results ?? []).filter((x) => x.error).length;
+      toast(bad ? `Updated ${n} videos · ${bad} account${bad > 1 ? 's' : ''} need attention` : `Updated ${n} videos`, bad ? 'error' : undefined);
+    }
     catch (e) { toast((e as Error).message, 'error'); }
     setSyncing(false);
   };
@@ -140,33 +220,45 @@ export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
         <h2 className={cx('font-display font-extrabold leading-[.92] tracking-[-0.045em]', compactHeader ? 'text-[clamp(36px,4.4vw,64px)]' : 'text-[clamp(40px,5vw,72px)]')}>What got watched.</h2>
         <div className={cx('text-right font-display font-extrabold leading-[.92] tracking-[-0.045em]', compactHeader ? 'text-[clamp(36px,4.4vw,64px)]' : 'text-[clamp(40px,5vw,72px)]')}>What to post <Accent>next.</Accent></div>
       </div>
+      <ConnectedAccounts />
       <div className="flex flex-wrap items-center gap-3">
         <Segmented value={range} options={[...RANGES]} onChange={setRange} />
-        <Button size="sm" variant="outline" icon={<RefreshCw className={cx('h-3.5 w-3.5', syncing && 'animate-spin')} />} onClick={sync}>Refresh stats</Button>
+        <Button size="sm" variant="outline" icon={<RefreshCw className={cx('h-3.5 w-3.5', syncing && 'animate-spin')} />} onClick={sync} loading={syncing}>Refresh stats</Button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your videos…" aria-label="Search your videos" className="min-h-9 min-w-[200px] flex-1 rounded-full border border-edge bg-card px-4 text-sm focus:outline-none focus:ring-2 focus:ring-cherry/40" />
       </div>
-      <ConnectedAccounts />
+      {platformsHere.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          <Pill active={plat === 'all'} onClick={() => setPlat('all')}>All platforms</Pill>
+          {platformsHere.map((p) => <Pill key={p} active={plat === p} onClick={() => setPlat(p)}>{PLATFORMS[p].label}</Pill>)}
+        </div>
+      )}
 
       {videos.loading ? <Spinner /> : !list.length ? (
-        <Empty>No videos in this period yet. Connect an account above, or post a video and refresh.</Empty>
+        <Empty>No videos here yet. Connect an account above and your videos load in automatically.</Empty>
       ) : (<>
-        <div className="flex gap-3 overflow-x-auto pb-1" role="listbox" aria-label="Your videos">
-          {list.map((v, i) => (
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="text-sm"><b>{num(list.length)}</b> <span className="text-mute">{list.length === 1 ? 'video' : 'videos'} · {num(totals.views)} views · {num(totals.likes)} likes · {num(totals.comments)} comments</span></div>
+          <Segmented value={sort} options={[{ value: 'views', label: 'Most viewed' }, { value: 'newest', label: 'Newest' }]} onChange={setSort} />
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3" role="listbox" aria-label="Your videos">
+          {list.slice(0, shown).map((v, i) => (
             <button key={v.id} role="option" aria-selected={v.id === sel?.id} type="button" onClick={() => setSelId(v.id)}
-              className={cx('lift flex w-[236px] flex-none items-center gap-3 rounded-[20px] bg-card p-2.5 text-left', v.id === sel?.id ? 'border-2 border-fg' : 'border border-edge')}>
-              <span className="grid h-[72px] w-11 flex-none place-items-center rounded-[10px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#BE123C)] bg-cover bg-center" style={v.thumbnail_url ? { backgroundImage: `url(${v.thumbnail_url})` } : undefined}>
-                <Play className="h-3.5 w-3.5 fill-white text-white" /></span>
-              <span className="min-w-0"><span className="block text-[11px] font-bold" style={{ color: PLATFORMS[v.platform].color }}>{PLATFORMS[v.platform].label}</span>
+              className={cx('lift flex items-center gap-3 rounded-[20px] bg-card p-2.5 text-left', v.id === sel?.id ? 'border-2 border-fg' : 'border border-edge')}>
+              <span className={cx('grid flex-none place-items-center rounded-[10px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#BE123C)] bg-cover bg-center', v.platform === 'podcast' ? 'h-14 w-14' : 'h-[72px] w-11')} style={v.thumbnail_url ? { backgroundImage: `url(${v.thumbnail_url})` } : undefined}>
+                <Play className="h-3.5 w-3.5 fill-white text-white drop-shadow" /></span>
+              <span className="min-w-0"><span className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color: PLATFORMS[v.platform].color }}>{PLATFORMS[v.platform].label}{v.media_type && v.media_type !== 'video' && <span className="font-semibold capitalize text-mute">· {v.media_type}</span>}</span>
                 <span className="line-clamp-2 text-[13px] font-semibold leading-snug">{v.title}</span>
-                <span className="mt-1 block text-xs text-mute">{num(v.views)} views · {i === 0 ? 'Top video' : `#${i + 1}`}</span></span>
+                <span className="mt-1 block text-xs text-mute">{v.views != null ? `${num(v.views)} views` : v.published_at ? format(new Date(v.published_at), 'd MMM yyyy') : ''}{sort === 'views' && v.views != null ? ` · #${i + 1}` : ''}</span></span>
             </button>
           ))}
         </div>
+        {list.length > shown && <div className="flex justify-center"><Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>Show more ({num(list.length - shown)} left)</Button></div>}
 
         {sel && (
           <div className="flex flex-wrap gap-5">
             <section className="lift relative flex aspect-[9/16] max-h-[560px] min-w-[260px] flex-[0_1_300px] flex-col justify-between overflow-hidden rounded-[30px] bg-[linear-gradient(160deg,#2B2D31,#0F1012_55%,#BE123C)] bg-cover bg-center p-5 text-white"
               style={sel.thumbnail_url ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.35),transparent 40%,rgba(0,0,0,.6)),url(${sel.thumbnail_url})` } : undefined}>
-              <div className="flex justify-between text-xs font-semibold"><span className="rounded-full bg-black/35 px-2.5 py-1">{PLATFORMS[sel.platform].label}</span>{sel.duration_sec && <span className="rounded-full bg-black/35 px-2.5 py-1">0:{String(Math.round(sel.duration_sec)).padStart(2, '0')}</span>}</div>
+              <div className="flex justify-between text-xs font-semibold"><span className="rounded-full bg-black/35 px-2.5 py-1">{PLATFORMS[sel.platform].label}</span>{sel.duration_sec && <span className="rounded-full bg-black/35 px-2.5 py-1">{dur(sel.duration_sec)}</span>}</div>
               <button type="button" aria-label="Open the video" onClick={() => sel.permalink && openExternal(sel.permalink)} className="grid h-[72px] w-[72px] place-items-center self-center rounded-full bg-white/20 backdrop-blur-md">{sel.permalink ? <ExternalLink /> : <Play className="fill-white" />}</button>
               <div><div className="font-display text-[26px] font-extrabold leading-[1.05]">{sel.title}</div>{sel.published_at && <div className="mt-1.5 text-xs opacity-85">Posted {format(new Date(sel.published_at), 'EEE d MMM, HH:mm')}</div>}</div>
             </section>

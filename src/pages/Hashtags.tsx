@@ -33,7 +33,7 @@ export default function Hashtags() {
       <Card className="flex flex-wrap items-end gap-3.5 p-5">
         <div className="flex-[2_1_260px]"><Field label="Topic"><Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Festive menu, café, breakfast" /></Field></div>
         <div className="flex-[1_1_180px]"><Field label="Location"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field></div>
-        <div className="flex-[1_1_160px]"><Field label="Platform"><Select value={platform} onChange={(e) => setPlatform(e.target.value as Platform)}>{(['instagram', 'tiktok', 'facebook', 'linkedin', 'x'] as Platform[]).map((p) => <option key={p} value={p}>{PLATFORMS[p].label}</option>)}</Select></Field></div>
+        <div className="flex-[1_1_160px]"><Field label="Platform"><Select value={platform} onChange={(e) => setPlatform(e.target.value as Platform)}>{(['instagram', 'tiktok', 'facebook', 'x'] as Platform[]).map((p) => <option key={p} value={p}>{PLATFORMS[p].label}</option>)}</Select></Field></div>
         <AiButton size="lg" loading={busy} onClick={suggest}>Suggest hashtags</AiButton>
       </Card>
       <div className="flex flex-wrap items-start gap-5">

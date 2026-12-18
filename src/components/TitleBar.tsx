@@ -6,6 +6,7 @@ import { useOnline } from '@/lib/store';
 import { isMac, isTauri } from '@/lib/env';
 import { windowControls } from '@/lib/desktop';
 import { cx } from './ui';
+import { BrandMark } from './BrandMark';
 
 /** Custom title bar: drag region, brand switcher, search (⌘K), sync status, Windows window buttons. */
 export function TitleBar({ onSearch }: { onSearch: () => void }) {
@@ -19,9 +20,7 @@ export function TitleBar({ onSearch }: { onSearch: () => void }) {
   return (
     <header data-tauri-drag-region className={cx('flex h-14 flex-none items-center gap-3 pr-3', isMac && isTauri ? 'pl-[88px]' : 'pl-4')}>
       <label className="flex min-h-10 items-center gap-2 rounded-full border border-edge bg-card px-2 py-1">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-ink text-[10px] font-bold text-paper">
-          {(brand?.name ?? '?').split(/\s|&/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
-        </span>
+        <BrandMark brand={brand} className="h-7 w-7 rounded-full text-[10px]" />
         <span className="sr-only">Brand</span>
         <select value={brand?.id ?? ''} onChange={(e) => e.target.value === '__new' ? nav('/brands?new=1') : setBrandId(e.target.value)}
           className="max-w-[220px] cursor-pointer bg-transparent pr-1 text-sm font-semibold focus:outline-none">

@@ -208,3 +208,15 @@ footer nav a{text-decoration:none;color:var(--muted)}footer nav a:hover{color:va
 .dl-started b{color:var(--ink)}
 .dl-started a{color:var(--cherry);font-weight:600}
 .plan.picked{outline:3px solid var(--cherry);outline-offset:4px}
+
+/* Legal pages */
+.legal{max-width:780px;padding:40px 0 90px}
+.legal .eyebrow{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8A8D94;margin:0 0 12px}
+.legal h1{font-size:clamp(44px,6vw,80px);margin:0 0 28px}
+.legal .lead{font-size:19px;line-height:1.6;color:#2B2D31}
+.legal h2{font-family:'Inter Tight',sans-serif;font-weight:800;font-size:24px;letter-spacing:-.01em;margin:40px 0 10px}
+.legal p,.legal li{font-size:16px;line-height:1.7;color:#3A3D44}
+.legal ul{padding-left:20px;margin:8px 0}
+.legal li{margin:6px 0}
+.legal a{color:#BE123C;text-underline-offset:3px}
+footer .copy a{color:inherit;text-decoration:underline;text-underline-offset:3px}

@@ -89,7 +89,7 @@ export const ASPECTS: { id: Aspect; label: string; note: string }[] = [
   { id: '9:16', label: '9:16', note: 'Reels, TikTok, Shorts, Stories' },
   { id: '1:1', label: '1:1', note: 'Instagram and Facebook feed' },
   { id: '4:5', label: '4:5', note: 'Instagram portrait feed' },
-  { id: '16:9', label: '16:9', note: 'YouTube, LinkedIn, X' },
+  { id: '16:9', label: '16:9', note: 'YouTube, X' },
 ];
 
 export function frameSize(aspect: Aspect, quality: EditorProject['quality']): { w: number; h: number } {

@@ -13,7 +13,7 @@ import { POST_TYPES } from '@/lib/week';
 import { Accent, AiButton, Button, Card, cx, Field, H1, H2, Input, Modal, Pill, Select, Textarea, Toggle } from '@/components/ui';
 
 type Version = { text: string; hashtags: string[] };
-const CREATE_PLATFORMS: Platform[] = ['instagram', 'facebook', 'tiktok', 'linkedin', 'x'];
+const CREATE_PLATFORMS: Platform[] = ['instagram', 'facebook', 'tiktok', 'x'];
 
 export default function Create() {
   const { brand, toast, plan } = useApp();

@@ -120,7 +120,7 @@ function NewCampaign({ open, onClose, onCreate }: { open: boolean; onClose: () =
         <Field label="Starts"><Input type="date" value={f.starts_on} onChange={set('starts_on')} /></Field>
         <Field label="Ends"><Input type="date" value={f.ends_on} onChange={set('ends_on')} /></Field>
       </div>
-      <div className="mt-4 flex flex-wrap gap-1.5">{(['instagram', 'facebook', 'tiktok', 'linkedin', 'x'] as Platform[]).map((p) => (
+      <div className="mt-4 flex flex-wrap gap-1.5">{(['instagram', 'facebook', 'tiktok', 'x'] as Platform[]).map((p) => (
         <Pill key={p} active={plats.includes(p)} onClick={() => setPlats(plats.includes(p) ? plats.filter((x) => x !== p) : [...plats, p])}>{PLATFORMS[p].label}</Pill>))}</div>
       <div className="mt-5 flex justify-end gap-2">
         <Button onClick={onClose}>Cancel</Button>

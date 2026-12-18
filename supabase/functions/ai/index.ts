@@ -76,6 +76,7 @@ function describeBrand(b: any): string {
     b.industry && `Industry: ${b.industry}`,
     b.location && `Location: ${b.location}`,
     `Country: ${countryName(b.country)}`,
+    b.website && `Website: ${b.website}`,
     b.target_audience && `Target audience: ${b.target_audience}`,
     `Brand voice: ${b.voice}`,
     b.products && `Products/services: ${b.products}`,
@@ -104,11 +105,11 @@ async function run(action: Action, input: any, brand: any, ctx: string) {
       return askJson<{ ideas: unknown[] }>(
         `${BASE}\n\n${ctx}`,
         [text(`Give ${n} post ideas.
-Platform: ${input.platform ?? 'any of Instagram, Facebook, TikTok, LinkedIn, X'}
+Platform: ${input.platform ?? 'any of Instagram, Facebook, TikTok, X'}
 Goal: ${input.goal ?? 'mix of sales, awareness, engagement, launch'}
 Upcoming moments for ${countryName(brand.country)} (use the relevant ones; also consider local school holidays, paydays and moving dates such as Diwali, Eid or Lunar New Year if they matter to this audience):
 ${moments}
-Return {"ideas":[{"title":string,"body":string (1-2 sentences on what to show/say),"platform":"instagram|facebook|tiktok|linkedin|x","goal":"sales|awareness|engagement|launch","format":"Reel|Carousel|Story|Photo|Video|Text post|Graphic","moment":string|null,"suggested_date":"YYYY-MM-DD"|null}]}`)],
+Return {"ideas":[{"title":string,"body":string (1-2 sentences on what to show/say),"platform":"instagram|facebook|tiktok|x","goal":"sales|awareness|engagement|launch","format":"Reel|Carousel|Story|Photo|Video|Text post|Graphic","moment":string|null,"suggested_date":"YYYY-MM-DD"|null}]}`)],
         3000);
     }
 

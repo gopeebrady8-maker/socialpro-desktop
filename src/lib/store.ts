@@ -138,8 +138,14 @@ export function useTable<T extends object>(table: TableName, brandId: string | n
       else if (table !== 'brands' && brandId) q = q.eq('brand_id', brandId);
       if (opts.filter) q = opts.filter(q);
       if (opts.orderBy) q = q.order(opts.orderBy, { ascending: opts.ascending ?? true });
-      const { data, error: err } = await q;
-      if (err) throw err;
+      // Read in pages of 1 000 (the server's limit per request) so big video libraries load completely.
+      const data: unknown[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data: page, error: err } = await q.range(from, from + 999);
+        if (err) throw err;
+        data.push(...(page ?? []));
+        if (!page || page.length < 1000 || from >= 20000) break;
+      }
       await writeLocal(table, scope, data as unknown as Row[]);
       setRows(sortRows(data as unknown as T[], opts));
       setError(null);

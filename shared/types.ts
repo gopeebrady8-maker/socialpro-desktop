@@ -10,7 +10,7 @@ export type Goal = 'sales' | 'awareness' | 'engagement' | 'launch';
 export interface Brand {
   id: string; owner_id: string; name: string; logo_path: string | null; industry: string | null; location: string | null; country: string | null;
   target_audience: string | null; voice: Voice; colours: string[]; products: string | null; words_to_avoid: string[];
-  is_demo: boolean; created_at: string;
+  is_demo: boolean; created_at: string; website?: string | null;
 }
 export interface Post {
   id: string; brand_id: string; campaign_id: string | null; idea_id: string | null; platform: Platform;
@@ -33,6 +33,8 @@ export interface PostComment { id: string; post_id: string; author_id: string; b
 export interface SocialAccount {
   id: string; brand_id: string; platform: Platform; external_id: string; handle: string | null; account_type: string | null;
   status: 'connected' | 'expired' | 'revoked' | 'error'; last_synced_at: string | null; last_error: string | null;
+  display_name?: string | null; avatar_url?: string | null; profile_url?: string | null; bio?: string | null;
+  followers?: number | null; following?: number | null; posts_count?: number | null; total_views?: number | null; total_likes?: number | null;
 }
 export interface Video {
   id: string; brand_id: string; platform: Platform; external_id: string; title: string | null; permalink: string | null;
@@ -41,7 +43,7 @@ export interface Video {
   follows: number | null; profile_visits: number | null; link_clicks: number | null;
   avg_watch_sec: number | null; avg_watch_pct: number | null; total_watch_sec: number | null; non_follower_pct: number | null;
   retention: { t: number; pct: number }[] | null; traffic_sources: { label: string; pct: number }[] | null;
-  ai_analysis: VideoAnalysis | null; synced_at: string;
+  ai_analysis: VideoAnalysis | null; synced_at: string; media_type?: string | null; account_id?: string | null;
 }
 export interface VideoAnalysis {
   verdict: 'worked' | 'held_back';

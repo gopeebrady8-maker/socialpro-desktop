@@ -1,5 +1,5 @@
 /**
- * GET ?code=…&state=…  (called by Instagram / Facebook / TikTok / Google after approval)
+ * GET ?code=…&state=…  (called by Instagram / Facebook / TikTok / Google / LinkedIn after approval)
  * Exchanges the code for tokens, saves them in a locked table only Edge Functions can read, runs a first sync,
  * then shows a simple "you can go back to SocialPro" page.
  */
@@ -7,16 +7,15 @@ import { admin } from '../_shared/supabase.ts';
 import { providers, type SocialPlatform } from '../_shared/social.ts';
 import { syncAccount } from '../_shared/sync.ts';
 
-const page = (title: string, msg: string, ok: boolean) => new Response(
-  `<!doctype html><meta charset="utf-8"><title>SocialPro</title>
-  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F3F0;font-family:system-ui,sans-serif;color:#0F1012">
-  <div style="max-width:420px;padding:40px;border-radius:28px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.08);text-align:center">
-  <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:${ok ? '#E11D48' : '#F5A524'};color:#fff;display:flex;align-items:center;justify-content:center;font:800 24px system-ui">${ok ? '✓' : '!'}</div>
-  <h1 style="margin:0 0 8px;font-size:26px">${title}</h1><p style="margin:0 0 20px;color:#5B5E66;line-height:1.5">${msg}</p>
-  <a href="socialpro://connected" style="display:inline-block;background:#0F1012;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">Back to SocialPro</a>
-  </div></body>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: ok ? 200 : 400 });
-
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+// Supabase shows HTML from functions as plain text, so the result is shown on the website instead.
+const RESULT_PAGE = Deno.env.get('CONNECT_RESULT_URL') ?? 'https://socialpro.pages.dev/connected.html';
+const page = (title: string, msg: string, ok: boolean) => {
+  const u = new URL(RESULT_PAGE);
+  u.searchParams.set('ok', ok ? '1' : '0');
+  u.searchParams.set('title', title);
+  u.searchParams.set('msg', msg);
+  return new Response(null, { status: 302, headers: { Location: u.toString(), 'Cache-Control': 'no-store' } });
+};
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
@@ -35,7 +34,7 @@ Deno.serve(async (req) => {
 
   try {
     const accounts = await providers[st.platform as SocialPlatform].exchange(code);
-    if (!accounts.length) return page('Nothing to connect', 'We could not find an account we can read stats from.', false);
+    if (!accounts.length) return page('Nothing to connect', st.platform === 'instagram' ? 'No Instagram account was shared. Try again and pick your Instagram account when asked.' : 'We could not find an account we can read stats from.', false);
     for (const a of accounts) {
       const { data: row, error } = await admin.from('social_accounts').upsert({
         brand_id: st.brand_id, platform: st.platform, external_id: a.external_id, handle: a.handle,
@@ -50,11 +49,11 @@ Deno.serve(async (req) => {
       // @ts-ignore EdgeRuntime is available in Supabase Edge Functions
       EdgeRuntime.waitUntil(syncAccount(row.id).catch(() => {}));
     }
-    const names = accounts.map((a) => escape(a.handle)).join(', ');
-    return page('Connected', `${names} is now linked. Your video stats will appear in SocialPro in a minute.`, true);
+    const names = accounts.map((a) => a.handle).join(', ');
+    return page('Connected', `${names} is now linked. Your videos and stats are loading into SocialPro now.`, true);
   } catch (e) {
     const msg = String((e as Error).message ?? e);
-    const hint = st.platform === 'instagram' && /account_type|permission|not.*business/i.test(msg)
+    const hint = st.platform === 'instagram' && /account_type|permission|not.*business|professional/i.test(msg)
       ? 'Instagram only shares stats for Business or Creator accounts. Switch your account type in the Instagram app, then try again.'
       : 'The platform did not accept the connection. Please try again.';
     console.error('social-callback', st.platform, msg);

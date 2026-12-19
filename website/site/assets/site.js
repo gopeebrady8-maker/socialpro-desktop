@@ -25,10 +25,30 @@ document.querySelectorAll('[data-os]').forEach((a) => {
     banner.hidden = false;
     document.getElementById('dl-again').href = url;
     const card = document.getElementById(os === 'windows' ? 'windows' : 'mac');
-    if (card) { card.classList.add('in', 'picked'); card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (card) card.classList.add('in', 'picked');
+    window.socialproShowGuide?.(os === 'windows' ? 'windows' : 'mac');
+    const guide = document.getElementById('open');
+    (guide ?? card)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return url;
   };
   const get = new URLSearchParams(location.search).get('get');
   if (get === 'mac' || get === 'windows') setTimeout(() => { location.href = start(get); }, 350);
   document.querySelectorAll('[data-get]').forEach((a) => a.addEventListener('click', () => start(a.dataset.get)));
+})();
+
+// "How to open SocialPro": Mac / Windows tabs, preselected for the visitor's computer.
+(() => {
+  const tabs = { mac: document.getElementById('og-tab-mac'), windows: document.getElementById('og-tab-win') };
+  if (!tabs.mac) return;
+  const show = (os) => {
+    for (const [k, b] of Object.entries(tabs)) {
+      const on = k === os;
+      b.setAttribute('aria-selected', String(on));
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
+    }
+  };
+  tabs.mac.addEventListener('click', () => show('mac'));
+  tabs.windows.addEventListener('click', () => show('windows'));
+  show(isWin ? 'windows' : 'mac');
+  window.socialproShowGuide = show;
 })();

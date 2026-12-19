@@ -11,7 +11,8 @@ import { XMLParser } from 'npm:fast-xml-parser@4';
 export type SocialPlatform = 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'podcast';
 export const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/social-callback`;
 const env = (k: string) => {
-  const v = Deno.env.get(k);
+  // Keys pasted into the dashboard sometimes carry line breaks, spaces or invisible characters. Keep only printable ASCII.
+  const v = (Deno.env.get(k) ?? '').replace(/[^\x21-\x7E]/g, '');
   if (!v) throw new Error(`NOT_CONFIGURED: missing secret ${k}`);
   return v;
 };
@@ -190,6 +191,8 @@ export const providers: Record<SocialPlatform, {
   tiktok: {
     authUrl: (state) => `https://www.tiktok.com/v2/auth/authorize/?${new URLSearchParams({
       client_key: env('TIKTOK_CLIENT_KEY'), scope: 'user.info.basic,user.info.profile,user.info.stats,video.list', response_type: 'code', redirect_uri: REDIRECT_URI, state,
+      // Always show TikTok's approve page (with "Switch account"), so a second account can be added.
+      disable_auto_auth: '1',
     })}`,
     async exchange(code) {
       const t = await getJson('https://open.tiktokapis.com/v2/oauth/token/', {
@@ -240,7 +243,7 @@ export const providers: Record<SocialPlatform, {
 
   youtube: {
     authUrl: (state) => `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-      client_id: env('GOOGLE_OAUTH_CLIENT_ID'), redirect_uri: REDIRECT_URI, response_type: 'code', access_type: 'offline', prompt: 'consent', state,
+      client_id: env('GOOGLE_OAUTH_CLIENT_ID'), redirect_uri: REDIRECT_URI, response_type: 'code', access_type: 'offline', prompt: 'select_account consent', state,
       scope: 'https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly',
     })}`,
     async exchange(code) {

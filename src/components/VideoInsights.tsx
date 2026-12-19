@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Play, RefreshCw, Sparkles } from 'lucide-react';
 import { formatDistanceToNow, format } from 'date-fns';
 import type { Post, SocialAccount, Video, VideoAnalysis } from '@shared/types';
@@ -10,7 +10,15 @@ import { onDeepLink, openExternal } from '@/lib/desktop';
 import { DEMO_MODE } from '@/lib/env';
 import { Accent, Button, Card, cx, Empty, Field, H2, Input, Modal, num, Pill, PlatformBadge, Segmented, Spinner } from './ui';
 
-const CONNECTABLE: Platform[] = ['instagram', 'tiktok', 'youtube', 'facebook', 'podcast'];
+/** Shown on "Add another" once one account of that platform is connected. */
+const ANOTHER_HINT: Partial<Record<Platform, string>> = {
+  tiktok: 'Personal and business both work. On the TikTok page, tap Switch account and log in with the other one.',
+  instagram: 'When Meta asks, tick every Instagram account you want (each needs to be Business or Creator).',
+  youtube: 'Pick the other Google account or brand channel when Google asks.',
+  podcast: 'Paste another show’s RSS link.',
+};
+// Facebook Pages need their own Meta keys (FACEBOOK_APP_ID/SECRET); add 'facebook' back here once those are set.
+const CONNECTABLE: Platform[] = ['instagram', 'tiktok', 'youtube', 'podcast'];
 
 const SETUP_HINT: Partial<Record<Platform, string>> = {
   podcast: 'Paste your podcast’s RSS link. Episodes load straight away; RSS doesn’t include play counts.',
@@ -20,6 +28,7 @@ export function ConnectedAccounts() {
   const { brand, toast } = useApp();
   const accounts = useTable<SocialAccount>('social_accounts', brand?.id);
   const [busy, setBusy] = useState<string | null>(null);
+  const [badImg, setBadImg] = useState<Record<string, boolean>>({});
   const [rssOpen, setRssOpen] = useState(false);
   const [rss, setRss] = useState('');
 
@@ -80,8 +89,8 @@ export function ConnectedAccounts() {
             <div key={acc.id} className="flex flex-col gap-3 rounded-[18px] border border-edge p-3.5">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="relative flex-none">
-                  {acc.avatar_url ? <img src={acc.avatar_url} alt="" className="h-10 w-10 rounded-xl object-cover" referrerPolicy="no-referrer" /> : <PlatformBadge platform={p} size="md" />}
-                  {acc.avatar_url && <span className="absolute -bottom-1 -right-1"><PlatformBadge platform={p} /></span>}
+                  {acc.avatar_url && !badImg[acc.id] ? <img src={acc.avatar_url} alt="" className="h-10 w-10 rounded-xl object-cover" referrerPolicy="no-referrer" onError={() => setBadImg((m) => ({ ...m, [acc.id]: true }))} /> : <PlatformBadge platform={p} size="md" />}
+                  {acc.avatar_url && !badImg[acc.id] && <span className="absolute -bottom-1 -right-1"><PlatformBadge platform={p} /></span>}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{acc.display_name ?? acc.handle ?? PLATFORMS[p].label}</div>
@@ -112,13 +121,13 @@ export function ConnectedAccounts() {
                 <PlatformBadge platform={p} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{PLATFORMS[p].label}</div>
-                  <div className="line-clamp-2 text-xs text-mute">{SETUP_HINT[p] ?? (accs.length ? 'Connect another account' : 'Connect to load all your videos and stats')}</div>
+                  <div className="line-clamp-3 text-xs text-mute">{accs.length ? (ANOTHER_HINT[p] ?? 'Connect another account') : SETUP_HINT[p] ?? 'Connect to load all your videos and stats'}</div>
                 </div>
               </div>
               <Button size="sm" variant={accs.length ? 'outline' : 'primary'} className="mt-auto w-full" loading={busy === p} onClick={() => connect(p)}>{accs.length ? 'Add another' : p === 'podcast' ? 'Add podcast' : 'Connect'}</Button>
             </div>
           );
-          return accs.length && p !== 'facebook' && p !== 'podcast' ? cards : [...cards, add];
+          return [...cards, add];
         })}
       </div>
 
@@ -146,6 +155,18 @@ const dur = (sec: number) => { const t = Math.round(sec); const h = Math.floor(t
 export function VideoInsights({ compactHeader }: { compactHeader?: boolean }) {
   const { brand, toast, plan } = useApp();
   const videos = useTable<Video>('videos', brand?.id, { orderBy: 'views', ascending: false });
+  const accs = useTable<SocialAccount>('social_accounts', brand?.id);
+  // Videos arrive in the background after an account connects or syncs: reload the list whenever an account finishes a sync.
+  const syncKey = accs.rows.map((x) => `${x.id}:${x.last_synced_at ?? ''}`).sort().join('|');
+  const firstKey = useRef(syncKey);
+  useEffect(() => { if (syncKey !== firstKey.current) { firstKey.current = syncKey; void videos.refresh(); } }, [syncKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Coming back to the app (e.g. after connecting in the browser): fetch fresh numbers.
+  useEffect(() => {
+    let last = 0;
+    const on = () => { if (Date.now() - last < 10_000) return; last = Date.now(); void accs.refresh(); void videos.refresh(); };
+    window.addEventListener('focus', on);
+    return () => window.removeEventListener('focus', on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const posts = useTable<Post>('posts', brand?.id);
   const [range, setRange] = useState<(typeof RANGES)[number]['value']>('all');
   const [plat, setPlat] = useState<Platform | 'all'>('all');

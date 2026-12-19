@@ -4,9 +4,10 @@
  *  - ANTHROPIC_API_KEY (Claude, paid)
  * If both are set, Claude is used unless AI_PROVIDER=gemini.
  */
-const API_KEY = Deno.env.get('ANTHROPIC_API_KEY');
+const clean = (v?: string) => v?.replace(/[^\x21-\x7E]/g, '') || undefined;
+const API_KEY = clean(Deno.env.get('ANTHROPIC_API_KEY'));
 const MODEL = Deno.env.get('AI_MODEL') ?? 'claude-sonnet-5-5';
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY');
+const GEMINI_KEY = clean(Deno.env.get('GEMINI_API_KEY'));
 const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-flash-latest';
 const useGemini = !!GEMINI_KEY && (!API_KEY || Deno.env.get('AI_PROVIDER') === 'gemini');
 

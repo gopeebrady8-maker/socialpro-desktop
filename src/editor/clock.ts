@@ -13,15 +13,20 @@ export interface Clock {
   toggle: () => void;
   setDuration: (d: number) => void;
   subscribe: (fn: () => void) => () => void;
+  /** While playing, follow this source (the video on screen) instead of the wall clock, so picture and playhead never drift. */
+  setMaster: (fn: (() => number | null) | null) => void;
 }
 
 export function createClock(): Clock {
   let t = 0, dur = 0, isPlaying = false, raf = 0, last = 0;
+  let master: (() => number | null) | null = null;
   const subs = new Set<() => void>();
   const emit = () => subs.forEach((f) => f());
   const tick = (now: number) => {
     if (!isPlaying) return;
-    t += (now - last) / 1000;
+    const m = master?.();
+    // Use the video's own time when it is running; never step backwards by a hair (avoids jitter).
+    t = m != null && Math.abs(m - t) < 0.5 ? Math.max(t, m) : t + (now - last) / 1000;
     last = now;
     if (t >= dur) { t = dur; isPlaying = false; emit(); return; }
     emit();
@@ -40,6 +45,7 @@ export function createClock(): Clock {
     toggle() { (isPlaying ? this.pause : this.play)(); },
     setDuration: (d) => { dur = d; if (t > d) { t = d; emit(); } },
     subscribe: (fn) => { subs.add(fn); return () => subs.delete(fn); },
+    setMaster: (fn) => { master = fn; },
   };
 }
 

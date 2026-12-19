@@ -148,6 +148,7 @@ export function useTable<T extends object>(table: TableName, brandId: string | n
       }
       await writeLocal(table, scope, data as unknown as Row[]);
       setRows(sortRows(data as unknown as T[], opts));
+      emit(); // other screens showing this table pick up the fresh copy
       setError(null);
     } catch (e) {
       if (!cached) setError(String((e as Error).message ?? e));

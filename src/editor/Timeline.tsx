@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Captions, Film, Image as ImageIcon, Music, Type, Mic, Zap, ArrowLeftRight, Layers } from 'lucide-react';
 import { cx } from '@/components/ui';
 import { useTime, type Clock } from './clock';
+import { previewSrc } from './proxy';
 import { mediaUrl } from './media';
 import { clipLen, fmtTime, layout, projectDuration, type EditorProject } from './types';
 
@@ -53,13 +54,13 @@ export function Timeline({ project, update, clock, selected, onSelect, pps, setP
   };
 
   // Keep the playhead in view while playing.
-  const t = useTime(clock);
-  useEffect(() => {
+  // (Subscribes directly, so the timeline itself doesn't re-render every frame; only the playhead does.)
+  useEffect(() => clock.subscribe(() => {
     const s = scroller.current;
     if (!s || !clock.playing()) return;
-    const x = t * pps + LABEL_W;
+    const x = clock.get() * pps + LABEL_W;
     if (x > s.scrollLeft + s.clientWidth - 60) s.scrollLeft = x - 120;
-  }, [t, pps, clock]);
+  }), [pps, clock]);
 
   // Ctrl/⌘ + scroll wheel zooms.
   useEffect(() => {
@@ -267,7 +268,7 @@ function Thumb({ clip, width }: { clip: EditorProject['clips'][number]; width: n
     if (clip.kind === 'image') {
       const img = new Image(); img.onload = () => done(img, img.naturalWidth, img.naturalHeight); img.src = mediaUrl(clip.src);
     } else {
-      const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = mediaUrl(clip.src);
+      const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = mediaUrl(previewSrc(clip.src));
       v.onloadeddata = () => { v.currentTime = Math.min(clip.in + 0.2, Math.max(0, (clip.srcDuration || 1) - 0.1)); };
       v.onseeked = () => done(v, v.videoWidth || 16, v.videoHeight || 9);
     }

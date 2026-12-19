@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { usePlaying, useTime, type Clock } from './clock';
 import { mediaUrl } from './media';
 import { animState, drawText, type Box } from './textRender';
+import { ensureProxy, previewSrc, proxyStatus, useProxies } from './proxy';
 import { cssFilter, effectAt, frameSize, layout, type EditorProject } from './types';
 
 type Sel = { kind: string; id: string } | null;
@@ -16,6 +17,12 @@ export function Player({ project, clock, selected, onSelect, onMoveText, onMoveO
   onMoveOverlay: (id: string, patch: { x?: number; y?: number; w?: number }) => void; brandColor: string;
 }) {
   const pipVids = useRef(new Map<string, HTMLVideoElement>());
+  useProxies();
+  useEffect(() => {
+    project.clips.forEach((c) => c.kind === 'video' && ensureProxy(c.src));
+    project.overlays.forEach((o) => o.kind === 'video' && ensureProxy(o.src));
+  }, [project.clips, project.overlays]);
+  const px = proxyStatus();
   const pipDrag = useRef(new Map<string, (e: React.PointerEvent, mode: 'move' | 'size') => void>());
   const t = useTime(clock);
   const playing = usePlaying(clock);
@@ -108,24 +115,45 @@ export function Player({ project, clock, selected, onSelect, onMoveText, onMoveO
     boxes.current = found;
   });
 
-  // Blurred copy of the current frame behind "fit" clips.
+  // The clock follows the video on screen while it plays (no drift, so no stutter from catch-up jumps).
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => {
+    clock.setMaster(() => {
+      const cur = activeRef.current[activeRef.current.length - 1];
+      if (!cur) return null;
+      const c = project.clips[cur.i];
+      if (c.kind !== 'video') return null;
+      const el = vids.current.get(c.id);
+      if (!el || el.paused || el.seeking || el.readyState < 3) return null;
+      return cur.l.start + (el.currentTime - c.in) / c.speed;
+    });
+    return () => clock.setMaster(null);
+  }, [clock, project.clips]);
+
+  // Blurred copy of the current frame behind "fit" clips: a tiny canvas scaled up is the blur (cheap), ~12 times a second.
+  const curKey = active.length ? project.clips[active[active.length - 1].i]?.id : '';
   useEffect(() => {
     if (project.background !== 'blur') return;
-    let raf = 0;
-    const draw = () => {
-      const cv = bgCanvas.current;
-      const cur = active[active.length - 1];
-      if (cv && cur) {
-        const c = project.clips[cur.i];
-        const el = c.kind === 'video' ? vids.current.get(c.id) : (document.getElementById('img-' + c.id) as HTMLImageElement | null);
-        const ctx = cv.getContext('2d');
-        try { if (el && ctx) ctx.drawImage(el, 0, 0, cv.width, cv.height); } catch { /* not ready */ }
+    let raf = 0, lastDraw = 0;
+    const draw = (now: number) => {
+      if (now - lastDraw > 80 || !playing) {
+        lastDraw = now;
+        const cv = bgCanvas.current;
+        const cur = activeRef.current[activeRef.current.length - 1];
+        if (cv && cur) {
+          const c = project.clips[cur.i];
+          const el = c.kind === 'video' ? vids.current.get(c.id) : (document.getElementById('img-' + c.id) as HTMLImageElement | null);
+          const ctx = cv.getContext('2d');
+          try { if (el && ctx) ctx.drawImage(el, 0, 0, cv.width, cv.height); } catch { /* not ready */ }
+        }
       }
-      raf = requestAnimationFrame(draw);
+      if (playing) raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  });
+    const again = setTimeout(() => requestAnimationFrame(draw), 250); // after a seek lands
+    return () => { cancelAnimationFrame(raf); clearTimeout(again); };
+  }, [project.background, project.clips, curKey, playing, playing ? 0 : t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drag text on the preview.
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
@@ -144,11 +172,16 @@ export function Player({ project, clock, selected, onSelect, onMoveText, onMoveO
   const bg = project.background === 'white' ? '#FFFFFF' : project.background === 'brand' ? brandColor : '#000000';
 
   return (
-    <div className="flex h-full w-full items-center justify-center">
+    <div className="relative flex h-full w-full items-center justify-center">
+      {px.making > 0 && (
+        <div className="absolute left-2 top-2 z-[100] flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-[11px] font-semibold text-white" title="Heavy clips (4K, 60fps, HEVC) get a light copy for smooth editing. Your export still uses the full-quality original.">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cherry" />Making smooth preview… {px.pct}%
+        </div>
+      )}
       <div ref={wrap} className="relative overflow-hidden rounded-[14px] shadow-[0_24px_60px_rgba(0,0,0,.25)]"
         style={{ aspectRatio: `${FW} / ${FH}`, height: FW >= FH ? 'auto' : '100%', width: FW >= FH ? '100%' : 'auto', maxHeight: '100%', maxWidth: '100%', background: bg }}>
         {project.background === 'blur' && fitAny && (
-          <canvas ref={bgCanvas} width={48} height={Math.round((48 * FH) / FW)} aria-hidden className="absolute inset-0 h-full w-full scale-110 opacity-90 [filter:blur(28px)_brightness(.85)]" />
+          <canvas ref={bgCanvas} width={12} height={Math.max(8, Math.round((12 * FH) / FW))} aria-hidden className="absolute inset-0 h-full w-full scale-110 opacity-90 brightness-[.85]" />
         )}
         {project.clips.map((c, i) => {
           const l = lay[i];
@@ -177,7 +210,7 @@ export function Player({ project, clock, selected, onSelect, onMoveText, onMoveO
             : c.kind === 'image' && c.kenBurns ? ` scale(${1 + 0.08 * kk})` : '';
           const style: React.CSSProperties = { opacity, transform: (transform + kb) || undefined, filter: cssFilter(c), objectFit: c.fit === 'fill' ? 'cover' : 'contain', zIndex: i + 1 };
           return c.kind === 'video'
-            ? <video key={c.id} ref={(el) => { if (el) vids.current.set(c.id, el); else vids.current.delete(c.id); }} src={mediaUrl(c.src)} preload="auto" playsInline
+            ? <video key={c.id} ref={(el) => { if (el) vids.current.set(c.id, el); else vids.current.delete(c.id); }} src={mediaUrl(previewSrc(c.src))} preload="auto" playsInline
                 className="absolute inset-0 h-full w-full" style={style} />
             : <img key={c.id} id={'img-' + c.id} src={mediaUrl(c.src)} alt="" className="absolute inset-0 h-full w-full" style={style} />;
         })}
@@ -217,7 +250,7 @@ export function Player({ project, clock, selected, onSelect, onMoveText, onMoveO
             <div key={o.id} data-pip={o.id} className="absolute touch-none" style={{ ...style, pointerEvents: on ? 'auto' : 'none' }} onPointerDown={(e) => drag(e, 'move')}>
               <div className="h-full w-full overflow-hidden" style={{ borderRadius: o.round ? '8%' : 0 }}>
                 {o.kind === 'video'
-                  ? <video ref={(el) => { if (el) pipVids.current.set(o.id, el); else pipVids.current.delete(o.id); }} src={mediaUrl(o.src)} preload="auto" playsInline className="h-full w-full object-cover" />
+                  ? <video ref={(el) => { if (el) pipVids.current.set(o.id, el); else pipVids.current.delete(o.id); }} src={mediaUrl(previewSrc(o.src))} preload="auto" playsInline className="h-full w-full object-cover" />
                   : <img src={mediaUrl(o.src)} alt="" draggable={false} className="h-full w-full object-cover" />}
               </div>
               {isSel && <span aria-label="Resize" data-pip-size={o.id} onPointerDown={(e) => drag(e, 'size')} className="absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize rounded-full border-2 border-white bg-cherry" />}

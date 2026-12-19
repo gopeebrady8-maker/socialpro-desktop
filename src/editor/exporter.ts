@@ -13,7 +13,7 @@ export const canExport = isTauri;
 
 interface Running { kill: () => Promise<void> }
 
-async function ffmpeg(args: string[], onLine?: (line: string, stream: 'out' | 'err') => void): Promise<{ code: number | null; stderr: string; child: Running }> {
+export async function ffmpeg(args: string[], onLine?: (line: string, stream: 'out' | 'err') => void): Promise<{ code: number | null; stderr: string; child: Running }> {
   const { Command } = await import('@tauri-apps/plugin-shell');
   const cmd = Command.sidecar('binaries/ffmpeg', args);
   let stderr = '';

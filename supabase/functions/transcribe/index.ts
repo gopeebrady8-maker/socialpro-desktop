@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
     const caller = await getCaller(req);
     if (!caller) return json({ error: 'Please sign in again.' }, 401);
 
-    const groq = Deno.env.get('GROQ_API_KEY');
+    const groq = Deno.env.get('GROQ_API_KEY')?.replace(/[^\x21-\x7E]/g, '') || undefined;
     const key = groq ?? Deno.env.get('OPENAI_API_KEY');
     if (!key) return json({ error: 'Auto captions are not set up yet (add GROQ_API_KEY in Supabase).' }, 503);
     const endpoint = groq ? 'https://api.groq.com/openai/v1/audio/transcriptions' : 'https://api.openai.com/v1/audio/transcriptions';

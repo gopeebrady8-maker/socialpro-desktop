@@ -48,7 +48,7 @@ export default function Login() {
     setPhase('loading');
     const { error, data } = mode === 'in'
       ? await supabase!.auth.signInWithPassword({ email, password: pw })
-      : await supabase!.auth.signUp({ email, password: pw, options: { emailRedirectTo: isTauri ? 'socialpro://auth-callback' : window.location.origin } });
+      : await supabase!.auth.signUp({ email, password: pw, options: { emailRedirectTo: isTauri ? 'socialpro://auth-callback' : window.location.origin + window.location.pathname } });
     if (error) { setPhase('idle'); setErr(error.message); return; }
     if (mode === 'up' && !data.session) { setPhase('idle'); setCheckEmail(true); return; }
     setPhase('done');
@@ -58,10 +58,11 @@ export default function Login() {
     if (DEMO_MODE) return enterDemo();
     const { data, error } = await supabase!.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: isTauri ? 'socialpro://auth-callback' : window.location.origin, skipBrowserRedirect: true },
+      // Desktop: open the browser and come back by deep link. Web/phone: just go to Google and back to this page.
+      options: { redirectTo: isTauri ? 'socialpro://auth-callback' : window.location.origin + window.location.pathname, skipBrowserRedirect: isTauri },
     });
     if (error) return setErr(error.message);
-    if (!data.url) return;
+    if (!data.url || !isTauri) return;
     try {
       await openExternal(data.url); // the deep link brings the code back to the app
     } catch (e) {
@@ -70,32 +71,32 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex h-full overflow-hidden bg-paper text-ink" data-tauri-drag-region>
+    <div className="relative flex h-full flex-col overflow-y-auto overflow-x-hidden bg-paper text-ink md:flex-row md:overflow-hidden" data-tauri-drag-region>
       <div aria-hidden className="absolute left-1/2 top-[15%] h-[520px] w-[520px] animate-[pulse_10s_ease-in-out_infinite] rounded-full bg-[radial-gradient(circle_at_35%_30%,#FFC2CC,#E11D48_45%,transparent_72%)] blur-[10px]" />
       <div aria-hidden className="absolute bottom-[-60px] right-[8%] h-[300px] w-[300px] rounded-full bg-[radial-gradient(circle,rgba(15,16,18,.5),transparent_70%)] blur-[14px]" />
 
-      <div className="relative z-[1] flex flex-1 flex-col justify-between p-16" data-tauri-drag-region>
+      <div className="relative z-[1] flex flex-none flex-col justify-between gap-6 p-6 pt-[calc(24px+env(safe-area-inset-top))] md:flex-1 md:gap-0 md:p-16" data-tauri-drag-region>
         <div className="flex items-center gap-2.5">
           <LogoMark size={40} />
           <span className="font-display text-[19px] font-extrabold tracking-[-0.02em]">Social<span className="text-cherry-ink">Pro</span></span>
         </div>
         <div>
-          <h1 className="font-display text-[clamp(56px,7vw,92px)] font-extrabold leading-[.9] tracking-[-0.05em]">Welcome to<br />Social<span className="text-cherry-ink">Pro</span></h1>
-          <p className="mt-6 max-w-[420px] text-[17px] leading-relaxed text-muted">Ideas, captions, a weekly calendar and results for every brand you run. Made for small businesses everywhere.</p>
+          <h1 className="font-display text-[clamp(40px,7vw,92px)] font-extrabold leading-[.9] tracking-[-0.05em]">Welcome to<br />Social<span className="text-cherry-ink">Pro</span></h1>
+          <p className="mt-4 max-w-[420px] text-[15px] leading-relaxed text-muted md:mt-6 md:text-[17px]">Ideas, captions, a weekly calendar and results for every brand you run. Made for small businesses everywhere.</p>
         </div>
-        <div className="flex items-center justify-between gap-4 text-[13px] text-muted">
+        <div className="hidden items-center justify-between gap-4 text-[13px] text-muted md:flex">
           <span>Privacy-first · Your data stays yours</span>
           <DesignedBy tone="light" />
         </div>
       </div>
 
-      <div className="relative z-[1] flex w-[520px] items-center justify-center">
-        <form onSubmit={submit} className="glass flex w-[420px] flex-col gap-4 rounded-[32px] p-9 shadow-[0_30px_70px_rgba(0,0,0,.12)]">
+      <div className="relative z-[1] flex w-full items-center justify-center px-4 pb-[calc(24px+env(safe-area-inset-bottom))] md:w-[520px] md:px-0 md:pb-0">
+        <form onSubmit={submit} className="glass flex w-full max-w-[420px] flex-col gap-4 rounded-[28px] p-6 shadow-[0_30px_70px_rgba(0,0,0,.12)] md:rounded-[32px] md:p-9">
           {checkEmail ? (
             <div className="flex flex-col gap-3 py-10 text-center">
               <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-cherry text-white"><Check /></div>
               <div className="font-display text-3xl font-extrabold">Check your email</div>
-              <p className="text-sm text-muted">We sent a link to {email}. Open it on this computer to finish signing up.</p>
+              <p className="text-sm text-muted">We sent a link to {email}. Open it on this device to finish signing up.</p>
             </div>
           ) : (<>
             <div>

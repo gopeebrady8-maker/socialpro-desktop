@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Play, RefreshCw, Sparkles } from 'lucide-react';
+import { ExternalLink, Lock, Play, RefreshCw, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useSetupStatus } from '@/lib/setup';
 import { formatDistanceToNow, format } from 'date-fns';
 import type { Post, SocialAccount, Video, VideoAnalysis } from '@shared/types';
 import { PLATFORMS, type Platform } from '@shared/platforms';
@@ -20,13 +22,49 @@ const ANOTHER_HINT: Partial<Record<Platform, string>> = {
 // Facebook Pages need their own Meta keys (FACEBOOK_APP_ID/SECRET); add 'facebook' back here once those are set.
 const CONNECTABLE: Platform[] = ['instagram', 'tiktok', 'youtube', 'podcast'];
 
+/** What happens when you press Connect, in plain steps. */
+const GUIDE: Partial<Record<Platform, { steps: string[]; need?: string; button: string }>> = {
+  instagram: {
+    steps: ['Log in with your Instagram or Facebook account.', 'Pick your business (for example “Bt Design”) and tick every Instagram account you want in SocialPro.', 'Tap Continue, then come back here. Your Reels and stats load in about a minute.'],
+    need: 'Instagram only shares stats for Business or Creator accounts. To switch: Instagram app → Settings → Account type and tools → Switch to professional account. It’s free and your profile looks the same.',
+    button: 'Continue to Instagram',
+  },
+  tiktok: {
+    steps: ['Log in to TikTok. Using a different account? Tap “Switch account” on TikTok’s page.', 'Tap Authorize.', 'Come back here. Your videos and stats load in about a minute.'],
+    button: 'Continue to TikTok',
+  },
+  youtube: {
+    steps: ['Choose the Google account that owns your channel (or pick the brand channel).', 'Tick both boxes so SocialPro can see your videos and their stats, then tap Continue.', 'Come back here. Your videos load in about a minute.'],
+    button: 'Continue to YouTube',
+  },
+};
+
 const SETUP_HINT: Partial<Record<Platform, string>> = {
   podcast: 'Paste your podcast’s RSS link. Episodes load straight away; RSS doesn’t include play counts.',
 };
 
 export function ConnectedAccounts() {
-  const { brand, toast } = useApp();
+  const { brand, toast, user } = useApp();
+  const navTo = useNavigate();
   const accounts = useTable<SocialAccount>('social_accounts', brand?.id);
+  const { status: setup } = useSetupStatus();
+  const ready = (p: Platform) => p === 'podcast' || !setup || setup.platforms[p] !== false;
+  const [guide, setGuide] = useState<Platform | null>(null);
+  const [waiting, setWaiting] = useState<{ platform: Platform; url: string } | null>(null);
+  const waitTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countOf = (p: Platform) => accounts.rows.filter((a) => a.platform === p && a.status === 'connected').length;
+  const before = useRef(0);
+
+  // While waiting, watch for the new account to appear, then celebrate and stop.
+  useEffect(() => {
+    if (!waiting) return;
+    if (countOf(waiting.platform) > before.current) {
+      toast(`${PLATFORMS[waiting.platform].label} connected. Loading your videos…`);
+      setWaiting(null);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts.rows, waiting]);
+  useEffect(() => () => { if (waitTimer.current) clearInterval(waitTimer.current); }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [badImg, setBadImg] = useState<Record<string, boolean>>({});
   const [rssOpen, setRssOpen] = useState(false);
@@ -39,9 +77,16 @@ export function ConnectedAccounts() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const connect = async (platform: Platform) => {
+  const connect = (platform: Platform) => {
     if (!brand) return;
     if (platform === 'podcast' && !DEMO_MODE) { setRssOpen(true); return; }
+    if (!ready(platform)) { if (user?.isAdmin) navTo('/admin'); return; }
+    setGuide(platform);
+  };
+
+  const go = async (platform: Platform) => {
+    if (!brand) return;
+    setGuide(null);
     setBusy(platform);
     try {
       if (DEMO_MODE) {
@@ -49,12 +94,24 @@ export function ConnectedAccounts() {
         toast(`${PLATFORMS[platform].label} connected (demo)`);
       } else {
         const { url } = await callFn<{ url: string }>('social-connect', { brand_id: brand.id, platform });
+        before.current = countOf(platform);
         await openExternal(url);
-        toast('Finish connecting in your browser, then come back here.');
-        // keep checking for a few minutes in case the "Back to SocialPro" link isn't clicked
-        let n = 0; const t = setInterval(() => { void accounts.refresh(); if (++n > 30) clearInterval(t); }, 6000);
+        setWaiting({ platform, url });
+        // Check every few seconds for 4 minutes, in case "Back to SocialPro" isn't tapped.
+        if (waitTimer.current) clearInterval(waitTimer.current);
+        let n = 0;
+        waitTimer.current = setInterval(() => {
+          void accounts.refresh();
+          if (++n > 60) {
+            clearInterval(waitTimer.current!); waitTimer.current = null;
+            setWaiting((w) => {
+              if (w) toast(`Didn’t see ${PLATFORMS[w.platform].label} connect. If you closed the page early, press Connect again.`, 'error');
+              return null;
+            });
+          }
+        }, 4000);
       }
-    } catch (e) { toast(friendly((e as ApiError).message, platform), 'error'); }
+    } catch (e) { toast(friendly((e as ApiError).message, platform, !!user?.isAdmin), 'error'); }
     setBusy(null);
   };
 
@@ -124,12 +181,47 @@ export function ConnectedAccounts() {
                   <div className="line-clamp-3 text-xs text-mute">{accs.length ? (ANOTHER_HINT[p] ?? 'Connect another account') : SETUP_HINT[p] ?? 'Connect to load all your videos and stats'}</div>
                 </div>
               </div>
-              <Button size="sm" variant={accs.length ? 'outline' : 'primary'} className="mt-auto w-full" loading={busy === p} onClick={() => connect(p)}>{accs.length ? 'Add another' : p === 'podcast' ? 'Add podcast' : 'Connect'}</Button>
+              {waiting?.platform === p ? (
+                <div className="mt-auto flex flex-col gap-2 rounded-xl bg-card p-2.5 text-xs" aria-live="polite">
+                  <span className="flex items-center gap-2 font-semibold"><Spinner />Finish in your browser…</span>
+                  <span className="text-mute">We’ll show your account here as soon as you’re done.</span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => openExternal(waiting.url)}>Open again</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setWaiting(null); if (waitTimer.current) clearInterval(waitTimer.current); }}>Cancel</Button>
+                  </div>
+                </div>
+              ) : !ready(p) ? (
+                user?.isAdmin
+                  ? <Button size="sm" variant="outline" className="mt-auto w-full" icon={<Lock className="h-3.5 w-3.5" />} onClick={() => navTo('/admin')}>Set up keys first</Button>
+                  : <Button size="sm" variant="outline" className="mt-auto w-full" disabled>Coming soon</Button>
+              ) : (
+                <Button size="sm" variant={accs.length ? 'outline' : 'primary'} className="mt-auto w-full" loading={busy === p} onClick={() => connect(p)}>{accs.length ? 'Add another' : p === 'podcast' ? 'Add podcast' : 'Connect'}</Button>
+              )}
             </div>
           );
           return [...cards, add];
         })}
       </div>
+
+      <Modal open={!!guide} onClose={() => setGuide(null)} title={guide ? `Connect ${PLATFORMS[guide].label}` : ''}>
+        {guide && GUIDE[guide] && (
+          <div className="flex flex-col gap-4">
+            <ol className="flex flex-col gap-3">
+              {GUIDE[guide]!.steps.map((step, i) => (
+                <li key={i} className="flex gap-3 text-sm leading-relaxed">
+                  <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-cherry text-xs font-bold text-white">{i + 1}</span>{step}
+                </li>
+              ))}
+            </ol>
+            {GUIDE[guide]!.need && <p className="rounded-xl bg-amber/15 p-3 text-xs leading-relaxed text-ink">{GUIDE[guide]!.need}</p>}
+            <p className="flex items-start gap-2 text-xs leading-relaxed text-mute"><Lock className="mt-0.5 h-3.5 w-3.5 flex-none" /><span>SocialPro can only <b className="text-fg">read</b> your stats. It can’t post, delete, comment or message, and you can disconnect any time.</span></p>
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setGuide(null)}>Cancel</Button>
+              <Button variant="primary" loading={busy === guide} onClick={() => go(guide)}>{GUIDE[guide]!.button}</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={rssOpen} onClose={() => setRssOpen(false)} title="Add your podcast">
         <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); if (rss.trim()) void addPodcast(); }}>
@@ -143,9 +235,13 @@ export function ConnectedAccounts() {
 }
 
 /** Turn server errors into a next step the person can act on. */
-function friendly(msg: string, p: Platform) {
-  if (/NOT_CONFIGURED|missing secret/i.test(msg)) return `${PLATFORMS[p].label} isn’t switched on yet. Add its keys in Supabase (see the setup guide), then try again.`;
-  return msg;
+function friendly(msg: string, p: Platform, isAdmin = false) {
+  const name = PLATFORMS[p].label;
+  if (/NOT_CONFIGURED|missing secret/i.test(msg)) return isAdmin ? `${name} needs its keys fixed. Open Admin → Setup check.` : `${name} isn’t available yet. Please try again later.`;
+  if (/DISABLED/i.test(msg)) return 'Connecting accounts is paused right now. Please try again later.';
+  if (/FORBIDDEN|owners and editors/i.test(msg)) return 'Only the brand’s owner or an editor can connect accounts.';
+  if (/offline|Failed to fetch|NetworkError/i.test(msg)) return 'You’re offline. Check your internet and try again.';
+  return `Couldn’t start connecting ${name}. Please try again.`;
 }
 
 const RANGES = [{ value: 'all', label: 'All time' }, { value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: '365', label: '12 months' }] as const;

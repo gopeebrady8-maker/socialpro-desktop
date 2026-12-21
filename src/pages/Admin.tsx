@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { DEMO_MODE } from '@/lib/env';
 import { Card, H1, H2, Toggle } from '@/components/ui';
+import { SetupCheck } from '@/components/SetupCheck';
 
 interface Row { id: string; full_name: string | null; created_at: string; trial_ends_at: string; tier: string; brands: number; ai_calls_this_month: number }
 interface Flag { key: string; enabled: boolean; description: string | null }
@@ -26,6 +27,7 @@ export default function Admin() {
   return (
     <div className="flex flex-col gap-[22px]">
       <H1>Admin</H1>
+      <SetupCheck />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         {[['Users', rows.length], ['Paying or trial', rows.filter((r) => r.tier !== 'starter').length], ['AI calls this month', rows.reduce((s, r) => s + r.ai_calls_this_month, 0)], ['Brands', rows.reduce((s, r) => s + r.brands, 0)]].map(([l, v]) => (
           <Card key={l as string} className="p-5"><div className="text-xs text-mute">{l}</div><div className="mt-1 font-display text-4xl font-extrabold">{v}</div></Card>

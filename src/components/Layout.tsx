@@ -10,11 +10,14 @@ import { Sidebar } from './Sidebar';
 import { TitleBar } from './TitleBar';
 import { CommandPalette } from './CommandPalette';
 import { cx } from './ui';
+import { MobileNav } from './MobileNav';
+import { useMobile } from '@/lib/useMobile';
 
 export function Layout() {
   const { toasts, brand } = useApp();
   const nav = useNavigate();
   const [search, setSearch] = useState(false);
+  const mobile = useMobile();
   const posts = useTable<Post>('posts', brand?.id).rows;
 
   // Keyboard shortcuts: Cmd/Ctrl+N new post, Cmd/Ctrl+K search.
@@ -61,12 +64,19 @@ export function Layout() {
           Demo mode: you’re exploring with sample data, saved only on this computer.
         </div>
       )}
-      <div className="flex min-h-0 flex-1 gap-5 px-5 pb-5">
-        <div className="relative flex min-h-0 pt-1"><Sidebar /></div>
-        <main className="scroll-area min-w-0 flex-1 rounded-[30px] pb-10 pr-1"><Outlet /></main>
-      </div>
+      {mobile ? (
+        <>
+          <main className="scroll-area min-h-0 min-w-0 flex-1 px-3" style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom))' }}><Outlet /></main>
+          <MobileNav />
+        </>
+      ) : (
+        <div className="flex min-h-0 flex-1 gap-5 px-5 pb-5">
+          <div className="relative flex min-h-0 pt-1"><Sidebar /></div>
+          <main className="scroll-area min-w-0 flex-1 rounded-[30px] pb-10 pr-1"><Outlet /></main>
+        </div>
+      )}
       <CommandPalette open={search} onClose={() => setSearch(false)} />
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[60] flex flex-col gap-2" aria-live="polite">
+      <div className={cx('pointer-events-none fixed z-[60] flex flex-col gap-2', mobile ? 'inset-x-3' : 'bottom-5 right-5')} style={mobile ? { bottom: 'calc(96px + env(safe-area-inset-bottom))' } : undefined} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={cx('flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium shadow-lift animate-rise', t.tone === 'ok' ? 'bg-ink text-paper' : 'bg-amber text-ink')}>
             {t.tone === 'ok' ? <CheckCircle2 className="h-4 w-4 text-cherry-light" /> : <AlertCircle className="h-4 w-4" />}{t.text}
